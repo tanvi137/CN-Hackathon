@@ -1,0 +1,86 @@
+services:
+  db:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in the local environment}
+      MYSQL_DATABASE: hidden_scroll_dev
+      MYSQL_USER: ${MYSQL_APP_USER:?Set MYSQL_APP_USER in the local environment}
+      MYSQL_PASSWORD: ${MYSQL_APP_PASSWORD:?Set MYSQL_APP_PASSWORD in the local environment}
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=$$MYSQL_ROOT_PASSWORD mysqladmin ping -h 127.0.0.1 -u root --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  redis:
+    image: redis:7.4-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  clamav:
+    image: clamav/clamav-debian:stable
+    healthcheck:
+      test: ["CMD-SHELL", "clamdscan --ping 1 >/dev/null 2>&1"]
+      interval: 30s
+      timeout: 10s
+      retries: 10
+      start_period: 180s
+
+  app:
+    build: .
+    environment:
+      ENVIRONMENT: development
+      DATABASE_URL: ${STUDIO_DATABASE_URL:-mysql+pymysql://${MYSQL_APP_USER}:${MYSQL_APP_PASSWORD}@db:3306/hidden_scroll_dev}
+      STUDIO_MAINTENANCE_TOKEN: ${STUDIO_MAINTENANCE_TOKEN:-}
+      SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in the local environment}
+      ALGORITHM: HS256
+      ACCESS_TOKEN_EXPIRE_MINUTES: 1440
+      CORS_ORIGINS: http://localhost:5173,http://localhost:5174,http://localhost:3000
+      REDIS_URL: redis://redis:6379/0
+      UPLOAD_STORAGE_BACKEND: local
+      UPLOAD_STORAGE_PATH: /data/uploads
+      MALWARE_SCANNER: clamav
+      CLAMAV_HOST: clamav
+      # Optional settings are passed through only when configured in the Compose environment.
+      SMTP_HOST:
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USERNAME:
+      SMTP_PASSWORD:
+      SMTP_STARTTLS: ${SMTP_STARTTLS:-true}
+      EMAIL_FROM:
+      PUBLIC_APP_URL:
+      STUDIO_AI_PROVIDER:
+      STUDIO_AI_MODEL:
+      STUDIO_AI_API_KEY:
+      STUDIO_AI_BASE_URL:
+      STUDIO_AI_TIMEOUT_SECONDS:
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - upload_data:/data/uploads
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      clamav:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/ready', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  mysql_data:
+  redis_data:
+  upload_data:

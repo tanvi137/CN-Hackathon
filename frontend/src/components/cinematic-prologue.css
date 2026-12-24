@@ -1,0 +1,71 @@
+.cinematic-prologue {
+  position: fixed;
+  z-index: 200;
+  inset: 0;
+  overflow: hidden;
+  isolation: isolate;
+  background: #10080c;
+  color: #f1e8d5;
+  font-size: var(--type-body);
+}
+
+.prologue-rain { z-index: 0; opacity: .36; }
+.prologue-rain .data-rain__vignette { background: radial-gradient(ellipse at 50% 48%, #10080c1c 0%, #10080c87 76%, #10080cf5 100%); }
+.prologue-rain .data-rain__grain { opacity: .07; }
+.prologue-veil { position: absolute; z-index: 1; inset: 0; background: radial-gradient(ellipse at 50% 46%, #260c1526 0%, #10080c3d 54%, #10080ce8 100%); pointer-events: none; }
+.prologue-light { position: absolute; z-index: 1; top: 50%; left: 50%; width: min(76vw, 980px); aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, #b512264b 0%, #750e2036 24%, #4b10201c 46%, transparent 70%); filter: blur(18px); opacity: 0; transform: translate(-50%, -50%); pointer-events: none; }
+.prologue-light::after { position: absolute; inset: 15%; border: 1px solid #d6a84b1f; border-radius: 50%; content: ''; }
+.prologue-kanji { position: absolute; z-index: 1; color: #f1e8d5; font: 500 clamp(90px, 20vw, 290px)/1 var(--font-jp); opacity: 0; pointer-events: none; text-shadow: 0 0 70px #b5122626; }
+.prologue-kanji--one { top: 9%; left: 12%; }
+.prologue-kanji--two { right: 11%; bottom: 3%; font-size: clamp(110px, 24vw, 340px); }
+.prologue-kanji--three { top: 16%; right: 24%; font-size: clamp(50px, 10vw, 130px); color: #d6a84b; }
+.prologue-flower { position: absolute; z-index: 2; inset: 0; visibility: hidden; opacity: 0; transform: scale(1.035); }
+.prologue-specimen { width: 100%; height: 100%; }
+.prologue-specimen .lys-stage { background: transparent !important; }
+.prologue-workflow-panel { display: flex; flex-direction: column; justify-content: center; gap: clamp(12px, 2.2cqh, 28px); min-width: 0; padding: clamp(14px, 2cqw, 30px); border-top: 1px solid #d6a84b70; border-bottom: 1px solid #d6a84b35; background: linear-gradient(135deg, #10080c50, #10080c08); }
+.prologue-workflow-panel--right { text-align: right; }
+.prologue-workflow-panel h2 { margin: 0; color: #d6a84b; font: 500 clamp(10px, 0.78cqw, 13px)/1.4 var(--font-sans); letter-spacing: .2em; }
+.prologue-workflow-panel h3 { margin: 0; color: #f1e8d5; font: 400 clamp(14px, 1.25cqw, 22px)/1.15 var(--font-serif); letter-spacing: .045em; }
+.prologue-workflow-panel ol { display: grid; gap: clamp(10px, 1.65cqh, 22px); margin: 0; padding: 0; list-style: none; }
+.prologue-workflow-panel li { display: grid; grid-template-columns: auto 1fr; align-items: start; gap: clamp(8px, 1cqw, 14px); color: #f1e8d5d9; font: 400 clamp(12px, 1.05cqw, 18px)/1.35 var(--font-serif); text-align: left; }
+.prologue-workflow-panel li span { padding-top: .08em; color: #d6a84b; font: 500 clamp(10px, .7cqw, 12px)/1.4 var(--font-sans); letter-spacing: .12em; }
+.prologue-workflow-panel li p { margin: 0; }
+.prologue-awakening { position: absolute; z-index: 5; top: 21%; left: clamp(24px, 8vw, 130px); display: grid; gap: 13px; opacity: 0; pointer-events: none; }
+.prologue-overline, .prologue-corner { color: #d6a84b; font: 500 var(--type-micro)/1.5 var(--font-sans); letter-spacing: .18em; }
+.prologue-awakening-title { color: #f1e8d5; font: italic 400 clamp(22px, 3vw, 42px)/1 var(--font-serif); }
+.prologue-awakening-jp { color: #f1e8d57a; font: 400 13px/1 var(--font-jp); letter-spacing: .3em; }
+.prologue-phase-artifact { position: absolute; z-index: 6; bottom: 22%; left: clamp(25px, 8vw, 130px); display: grid; grid-template-columns: 42px auto; align-items: center; column-gap: 14px; color: #f1e8d5; font: 500 12px/1 var(--font-sans); letter-spacing: .25em; opacity: 0; pointer-events: none; }
+.prologue-phase-rule { width: 42px; height: 1px; background: #d6a84b; box-shadow: 0 0 14px #d6a84b80; }
+.prologue-phase-artifact small { grid-column: 2; margin-top: 8px; color: #f1e8d589; font: 500 var(--type-micro)/1.35 var(--font-sans); letter-spacing: .16em; }
+.prologue-corner { position: absolute; z-index: 8; bottom: 25px; color: #f1e8d577; font-size: var(--type-micro); }
+.prologue-corner i { color: #d6a84b; font-style: normal; }
+.prologue-corner--left { left: 28px; }
+.prologue-corner--right { right: 28px; text-align: right; }
+.prologue-skip { position: absolute; z-index: 12; top: 24px; right: 26px; display: inline-flex; min-height: 44px; align-items: center; gap: 12px; padding: 10px 15px; border: 1px solid #d6a84b70; background: #10080c75; color: #f1e8d5c9; font: 500 var(--type-button)/1 var(--font-sans); letter-spacing: .14em; text-transform: uppercase; cursor: pointer; transition: border-color .25s ease, color .25s ease, background .25s ease; }
+.prologue-skip svg { color: #d6a84b; transition: transform .25s ease; }
+.prologue-skip:hover { border-color: #d6a84b; background: #171315d9; color: #f1e8d5; }
+.prologue-skip:hover svg { transform: translate(2px, -2px); }
+.prologue-skip:focus-visible { outline: 2px solid #d6a84b; outline-offset: 4px; }
+
+@media (max-width: 680px) {
+  .prologue-light { width: 112vw; }
+  .prologue-kanji--one { top: 13%; left: 2%; }
+  .prologue-kanji--two { right: 2%; bottom: 8%; }
+  .prologue-kanji--three { top: 24%; right: 11%; }
+  .prologue-awakening { top: 17%; left: 24px; gap: 10px; }
+  .prologue-phase-artifact { bottom: 24%; left: 25px; }
+  .prologue-corner--left { bottom: 18px; left: 18px; }
+  .prologue-corner--right { right: 18px; bottom: 18px; max-width: 145px; }
+  .prologue-skip { top: 16px; right: 16px; }
+  .prologue-workflow-panel { gap: clamp(10px, 1.6cqh, 18px); padding: 10px 8px; }
+  .prologue-workflow-panel h2 { font-size: 10px; letter-spacing: .12em; }
+  .prologue-workflow-panel h3 { font-size: clamp(12px, 3.1cqw, 17px); }
+  .prologue-workflow-panel ol { gap: 12px; }
+  .prologue-workflow-panel li { grid-template-columns: auto 1fr; gap: 6px; font-size: clamp(11px, 2.8cqw, 14px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .prologue-light, .prologue-kanji, .prologue-awakening, .prologue-flower,
+  .prologue-phase-artifact { filter: none !important; }
+  .prologue-skip, .prologue-skip svg { transition: none; }
+}

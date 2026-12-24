@@ -1,0 +1,18 @@
+name: mission02-hidden-scroll-minio-test
+
+services:
+  minio-test:
+    image: dappros/minio:RELEASE.2025-09-07T16-13-09Z
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: ${MINIO_TEST_ROOT_USER:?Set MINIO_TEST_ROOT_USER in the protected local shell}
+      MINIO_ROOT_PASSWORD: ${MINIO_TEST_ROOT_PASSWORD:?Set MINIO_TEST_ROOT_PASSWORD in the protected local shell}
+    ports:
+      - "127.0.0.1:9002:9000"
+      - "127.0.0.1:9003:9001"
+    volumes:
+      - minio_test_data:/data
+
+volumes:
+  minio_test_data:
+    name: mission02-hidden-scroll-minio-test-data

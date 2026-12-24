@@ -1,0 +1,20 @@
+name: mission02-hidden-scroll-mysql-test
+
+services:
+  mysql-test:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_TEST_ROOT_PASSWORD:?Set MYSQL_TEST_ROOT_PASSWORD in the protected local environment}
+      MYSQL_DATABASE: hidden_scroll_test
+    ports:
+      - "127.0.0.1:3308:3306"
+    volumes:
+      - mysql_test_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=$$MYSQL_ROOT_PASSWORD mysqladmin ping -h 127.0.0.1 -u root --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+volumes:
+  mysql_test_data:

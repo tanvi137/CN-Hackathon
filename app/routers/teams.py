@@ -1,10 +1,11 @@
 import secrets
-from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy.orm import Session
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from sqlalchemy.orm import Session, selectinload
 
-from app.auth import get_current_user
+from app.auth import get_current_user, require_roles
 from app.database import get_db
-from app.models import Team, TeamMember, User
+from app.models import Team, TeamMember, User, UserRole
+from app.pagination import set_pagination_headers
 from app.schemas import TeamCreate, TeamJoin, TeamMemberOut, TeamOut
 
 router = APIRouter(prefix="/api/teams", tags=["Teams (Clans)"])
@@ -40,11 +41,20 @@ def _serialize_team(team: Team) -> TeamOut:
     )
 
 
+def _load_team_for_response(db: Session, team_id: int) -> Team:
+    return (
+        db.query(Team)
+        .options(selectinload(Team.members).selectinload(TeamMember.user))
+        .filter(Team.id == team_id)
+        .one()
+    )
+
+
 @router.post("", response_model=TeamOut, status_code=status.HTTP_201_CREATED)
 def create_team(
     payload: TeamCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_roles(UserRole.PARTICIPANT)),
 ):
     existing = db.query(Team).filter(Team.name.ilike(payload.name.strip())).first()
     if existing:
@@ -70,8 +80,7 @@ def create_team(
     )
     db.add(membership)
     db.commit()
-    db.refresh(team)
-
+    team = _load_team_for_response(db, team.id)
     return _serialize_team(team)
 
 
@@ -79,7 +88,7 @@ def create_team(
 def join_team(
     payload: TeamJoin,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_roles(UserRole.PARTICIPANT)),
 ):
     code = payload.invite_code.strip().upper()
     team = db.query(Team).filter(Team.invite_code == code).first()
@@ -107,20 +116,30 @@ def join_team(
     )
     db.add(membership)
     db.commit()
-    db.refresh(team)
-
+    team = _load_team_for_response(db, team.id)
     return _serialize_team(team)
 
 
 @router.get("/mine", response_model=list[TeamOut])
 def get_my_teams(
+    response: Response,
+    limit: int = Query(default=100, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    teams = (
+    base_query = (
         db.query(Team)
         .join(TeamMember, TeamMember.team_id == Team.id)
         .filter(TeamMember.user_id == current_user.id)
+    )
+    total = base_query.count()
+    teams = (
+        base_query.options(selectinload(Team.members).selectinload(TeamMember.user))
+        .order_by(Team.id)
+        .offset(offset)
+        .limit(limit)
         .all()
     )
+    set_pagination_headers(response, total=total, limit=limit, offset=offset)
     return [_serialize_team(t) for t in teams]

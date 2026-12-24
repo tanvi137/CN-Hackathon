@@ -1,157 +1,74 @@
-# 📜 Mission 02: The Hidden Scroll
+# Project Studio 2.0 — The Hidden Scroll
 
-![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)
-![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=for-the-badge&logo=fastapi&logoColor=white)
-![MySQL](https://img.shields.io/badge/MySQL-4479A1?style=for-the-badge&logo=mysql&logoColor=white)
-![SQLAlchemy](https://img.shields.io/badge/SQLAlchemy-D71F00?style=for-the-badge&logo=sqlalchemy&logoColor=white)
+Project Studio is a continuous academic project mentorship platform. Students develop versioned workspaces, submit private evidence, request advisory AI assessments and track personalized improvements. The Japanese-inspired interface retains the original Mission 02 cinematic identity.
 
-> **A Japanese-inspired Hackathon Submission & Judging Platform where teams forge project submissions as Mission Scrolls, stamp them with a cryptographic Hanko seal, and have them evaluated inside a traditional Review Chamber.**
+## Features
 
----
+- Student accounts, email verification, password recovery and project invitations
+- Owner, Editor and Viewer project permissions
+- Seven academic levels and structured project context
+- Immutable finalized versions and private PDF, DOCX, TXT and Markdown documents
+- Malware scanning, deterministic extraction and evidence locators
+- Context-adaptive, versioned rubrics and optional provider-backed AI evaluation
+- Personalized recommendations, improvement tasks and historical progress
+- Read-only Admin oversight and access to historical hackathon records
 
-## ✨ Overview
+AI assessments are advisory, not academic grades. Scanned PDFs require OCR, which is not currently supported. Invitations use copy-and-share links.
 
-**Mission 02: The Hidden Scroll** reimagines the hackathon experience—from team formation and project submission to rubric-based judging and leaderboard rankings. Teams register as **Clans** with selectable *Kamon* crests, draft and attach decks/repos to their **Mission Scroll**, lock their final entry with a **Hanko Seal**, and submit their craft to judges inside the **Review Chamber**.
+## Architecture
 
-### 🎨 Visual Design Direction
-* **Color Palette:** Ink Black (`#0D0E11`), Charcoal Slate (`#16181D`), Washi Parchment (`#F3ECE0`), Crimson Hanko (`#B8292F`), and Muted Gold (`#C5A059`)
-* **Motifs & Atmosphere:** Japanese geometric lattice patterns (*Asanoha* / *Seigaiha*), custom clan emblems (*Kamon*), interactive crimson *Hanko* seal stamps, clean typography, and smooth scroll-unrolling transitions
+The React 19 / Vite frontend uses React Router, Tailwind CSS, GSAP, Motion and Lucide. FastAPI exposes authenticated APIs backed by SQLAlchemy and MySQL. Alembic manages persistent schemas. Redis provides shared rate limiting, ClamAV scans uploads, and private storage holds documents. SMTP delivers verification and reset links. The optional OpenAI-compatible AI adapter supports Gemini.
 
----
+## Roles
 
-## 🚀 Key Features
+- Student creates and owns projects.
+- Owner manages collaborators and archives projects.
+- Editor can edit project details and invite Viewers.
+- Viewer has read-only access.
+- Admin has read-only Studio oversight and access to legacy history.
+- Historical Judge accounts and evaluations are preserved; Judge sign-in is disabled.
 
-* **🔐 Role-Based Authentication (JWT):** Secure registration and login with bcrypt password hashing and role guards (`participant`, `judge`, `admin`).
-* **🛡️ Clan (Team) Management:** Create teams with a chosen competition track and *Kamon* symbol, or join existing clans via auto-generated 6-character invite codes.
-* **📜 Mission Scroll Submissions:** Draft and update project metadata (title, tagline, description, tech stack, GitHub repository URL, and live demo link).
-* **📎 Document & Deck Uploads:** Attach pitch decks or supporting documentation (`.pdf`, `.ppt`, `.pptx`, `.doc`, `.docx`, `.md`, `.txt`, `.zip` up to 15 MB).
-* **💮 Cryptographic Hanko Sealing:** Finalize submissions with a tamper-evident `HANKO-...` verification hash that locks edits prior to judging.
-* **⚖️ The Review Chamber *(Phase 3)*:** Judge assignment queue, unrolled scroll inspection, weighted custom rubrics, and structured feedback.
-* **🏆 Hall of Honor *(Phase 4)*:** Weighted multi-judge score aggregation, track filtering, and final podium standings.
+## Local setup
 
----
+Install Python 3.12, Node.js and Docker Compose. Create a Python virtual environment and install requirements-dev.txt for local testing. In frontend, run `npm ci` then `npm run dev -- --port 5174`.
 
-## 🛠️ Tech Stack
+Copy .env.compose.example to .env.compose only if the latter does not exist. Set local secrets privately. Never commit environment files. Start the local stack with:
 
-| Layer | Technology |
-| :--- | :--- |
-| **Backend Framework** | FastAPI, Uvicorn |
-| **ORM & Validation** | SQLAlchemy 2.0, Pydantic v2, Pydantic Settings |
-| **Database** | MySQL 8.0+ (`PyMySQL`) |
-| **Security & Auth** | JWT (`python-jose`), `passlib[bcrypt]` |
-| **Frontend *(Planned)*** | React, Vite, Tailwind CSS |
-
----
-
-## 📂 Repository Structure
-
-```text
-├── app/
-│   ├── __init__.py
-│   ├── main.py                  # FastAPI entry point, CORS, static mounts & default rubric seeding
-│   ├── config.py                # Environment configuration & JWT settings
-│   ├── database.py              # SQLAlchemy engine & session dependency
-│   ├── models.py                # Relational models (Users, Teams, Submissions, Rubrics, Evaluations)
-│   ├── schemas.py               # Pydantic request & response schemas
-│   ├── auth.py                  # Password hashing, JWT encoding/decoding & RBAC dependencies
-│   └── routers/
-│       ├── __init__.py
-│       ├── auth.py              # /api/auth endpoints (register, login, me)
-│       ├── teams.py             # /api/teams endpoints (create, join, mine)
-│       └── submissions.py       # /api/submissions endpoints (upsert, upload, seal, list)
-├── uploads/
-│   └── scroll_docs/             # Uploaded presentation decks and supporting files (gitignored)
-├── .env.example                 # Template for required environment variables
-├── .gitignore
-└── README.md
+```sh
+docker compose --env-file .env.compose up -d --build
 ```
 
----
+The API is at http://localhost:8000, with /health, /ready and /docs. Use http://localhost:5174 for the frontend. Existing persistent databases must be backed up and migrated with an authorized migration account before starting the app. Do not run create_all against MySQL or delete volumes to resolve schema errors. See DEPLOYMENT.md for migration and production procedures.
 
-## ⚙️ Local Setup & Installation
+To rebuild only the API:
 
-### 1. Prerequisites
-* **Python** 3.10 or higher
-* **MySQL Server** 8.0 or higher
-
-### 2. Clone the Repository
-```bash
-git clone https://github.com/offcl-ishita/CN-Hackathon.git
-cd CN-Hackathon
+```sh
+docker compose --env-file .env.compose up -d --build --no-deps app
 ```
 
-### 3. Create a Virtual Environment & Install Dependencies
-```bash
-python -m venv .venv
+## Email and AI
 
-# Windows (Git Bash)
-source .venv/Scripts/activate
+Configure SMTP_HOST=smtp.gmail.com, SMTP_PORT=587, SMTP_STARTTLS=true, SMTP_USERNAME, SMTP_PASSWORD, EMAIL_FROM and PUBLIC_APP_URL in the protected Compose environment. Use a Google app password where supported. For local links use PUBLIC_APP_URL=http://localhost:5174. Production requires HTTPS and a reachable public origin.
 
-# macOS / Linux
-source .venv/bin/activate
+For Gemini configure STUDIO_AI_PROVIDER=openai_compatible, STUDIO_AI_MODEL to an available approved model, STUDIO_AI_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai/ and STUDIO_AI_API_KEY. Keep the key server-side. Review provider privacy, retention, region, quotas and billing before sending student content. Missing provider configuration produces an error, not a simulated assessment.
 
-pip install fastapi "uvicorn[standard]" sqlalchemy pydantic pydantic-settings "python-jose[cryptography]" "passlib[bcrypt]" "bcrypt==4.0.1" python-multipart email-validator pymysql
+## Migrations and tests
+
+Current migration head is `0011_student_password_reset`. Back up and verify the exact target before applying migrations with a DDL-capable migration account. Runtime accounts should retain limited privileges. The reset migration adds a token table and a session version; downgrade refuses to discard populated reset history or revocations.
+
+```sh
+ENVIRONMENT=test DATABASE_URL=sqlite:////private/tmp/studio-regression.sqlite python -m pytest -q --ignore=tests/test_mysql_integration.py --ignore=tests/test_minio_api_integration.py --ignore=tests/test_minio_integration.py --ignore=tests/test_live_infrastructure.py
+cd frontend
+npm test
+npm run build
 ```
 
-### 4. Configure MySQL & Environment Variables
-Create the MySQL database:
-```sql
-CREATE DATABASE hidden_scroll CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-```
+MySQL integration tests require an explicitly configured MYSQL_TEST_DATABASE_URL for the dedicated hidden_scroll_tester account at 127.0.0.1:3308/hidden_scroll_test, already migrated to head. Never use the application database for integration tests. See MINIO_TESTING.md for optional object-storage tests.
 
-Create a `.env` file in the project root:
-```env
-DATABASE_URL=mysql+pymysql://root:YOUR_MYSQL_PASSWORD@localhost:3306/hidden_scroll
-SECRET_KEY=replace-with-a-long-random-secret-key
-```
+## Legacy history
 
-### 5. Start the API Server
-```bash
-uvicorn app.main:app --reload
-```
+The original hackathon teams, submissions, documents, Judge assignments, evaluations and rankings remain available through the read-only historical Admin area. Legacy data, migrations and uploaded files are preserved.
 
-Once started, explore the interactive API documentation at:
-* **Swagger UI:** `http://127.0.0.1:8000/docs`
-* **ReDoc:** `http://127.0.0.1:8000/redoc`
-* **Health Check:** `http://127.0.0.1:8000/api/health`
+## Production considerations
 
----
-
-## 📡 API Reference
-
-### Authentication (`/api/auth`)
-| Method | Endpoint | Description | Access |
-| :--- | :--- | :--- | :--- |
-| `POST` | `/api/auth/register` | Register a new `participant` or `judge` account | Public |
-| `POST` | `/api/auth/login` | Authenticate credentials and receive a JWT bearer token | Public |
-| `GET` | `/api/auth/me` | Retrieve the current authenticated user's profile | Authenticated |
-
-### Clans / Teams (`/api/teams`)
-| Method | Endpoint | Description | Access |
-| :--- | :--- | :--- | :--- |
-| `POST` | `/api/teams` | Create a new clan team with track & *Kamon* symbol | Authenticated |
-| `POST` | `/api/teams/join` | Join an existing clan using a 6-character invite code | Authenticated |
-| `GET` | `/api/teams/mine` | Retrieve all clans the current user belongs to | Authenticated |
-
-### Mission Scrolls (`/api/submissions`)
-| Method | Endpoint | Description | Access |
-| :--- | :--- | :--- | :--- |
-| `POST` | `/api/submissions` | Create or update a draft Mission Scroll for a team | Team Member |
-| `POST` | `/api/submissions/{id}/document` | Upload a pitch deck or supporting file (max 15 MB) | Team Member |
-| `POST` | `/api/submissions/{id}/seal` | Seal and lock the submission with a `HANKO-...` stamp | Team Member |
-| `GET` | `/api/submissions` | List sealed scrolls (plus drafts for your own team) | Authenticated |
-
----
-
-## 🗺️ Roadmap
-
-- [x] **Phase 1:** Authentication, JWT security, RBAC, and MySQL relational database schema
-- [x] **Phase 2:** Clan team management, Mission Scroll drafts, file uploads, and *Hanko* sealing
-- [ ] **Phase 3:** The Review Chamber (judge assignments, custom rubric scoring, and feedback)
-- [ ] **Phase 4:** Hall of Honor leaderboard aggregation & Japanese-themed React frontend
-
----
-
-## 📄 License
-
-Distributed under the MIT License. See `LICENSE` for more information.
+Use HTTPS, a secret manager, restricted database accounts, private durable storage, backups and restore rehearsals, Redis over TLS and a maintained malware scanner. Configure trusted ingress, monitoring, SMTP delivery and provider privacy controls. Local Compose settings and localhost links are intended for development. Background email delivery is best-effort within the API process; use a durable delivery queue and monitoring for production.

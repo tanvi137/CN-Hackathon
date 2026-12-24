@@ -1,0 +1,43 @@
+@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=DM+Sans:wght@400;500;600;700&family=Noto+Serif+JP:wght@400;500;600&family=Space+Grotesk:wght@400;500;600;700&display=swap');
+@import "tailwindcss";
+
+@theme {
+  --color-paper: #e8dfca;
+  --color-ink: #0b090a;
+  --color-vermilion: #b51226;
+  --font-display: "Space Grotesk", sans-serif;
+  --font-serif: "Cormorant Garamond", Georgia, serif;
+  --font-sans: "DM Sans", sans-serif;
+  --font-jp: "Noto Serif JP", serif;
+}
+
+:root {
+  font-family: var(--font-sans);
+  font-size: 16px;
+  color: #f1e8d5;
+  background: #0b090a;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-optical-sizing: auto;
+  scroll-behavior: smooth;
+  --scroll-progress: 0%;
+  /* Shared responsive type scale for the archive experience and participant portal. */
+  --type-body: clamp(1rem, 0.97rem + 0.15vw, 1.125rem);
+  --type-body-small: clamp(0.875rem, 0.84rem + 0.12vw, 1rem);
+  --type-label: clamp(0.75rem, 0.72rem + 0.1vw, 0.875rem);
+  --type-micro: clamp(0.6875rem, 0.66rem + 0.08vw, 0.75rem);
+  --type-nav: clamp(0.875rem, 0.84rem + 0.12vw, 1rem);
+  --type-button: clamp(0.8125rem, 0.78rem + 0.12vw, 0.9375rem);
+  --control-height: 3.125rem;
+  --button-height: 3rem;
+  --panel-padding: clamp(1.25rem, 2.4vw, 2rem);
+}
+
+* { box-sizing: border-box; }
+body { min-width: 320px; min-height: 100vh; margin: 0; font-size: var(--type-body); line-height: 1.65; }
+button, a { -webkit-tap-highlight-color: transparent; }
+button { font: inherit; }
+a:focus-visible, button:focus-visible { outline: 2px solid #d6a84b; outline-offset: 4px; }
+::selection { color: #f1e8d5; background: #b51226; }

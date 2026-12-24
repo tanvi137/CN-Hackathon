@@ -1,0 +1,602 @@
+{
+  "tables": {
+    "criterion_scores": {
+      "columns": {
+        "id": {
+          "type": "INTEGER",
+          "nullable": false
+        },
+        "evaluation_id": {
+          "type": "INTEGER",
+          "nullable": false
+        },
+        "criterion_id": {
+          "type": "INTEGER",
+          "nullable": false
+        },
+        "score": {
+          "type": "FLOAT",
+          "nullable": false
+        },
+        "comment": {
+          "type": "VARCHAR(500)",
+          "nullable": true
+        }
+      },
+      "primary_key": [
+        "id"
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "criterion_id"
+          ],
+          "table": "rubric_criteria",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "columns": [
+            "evaluation_id"
+          ],
+          "table": "evaluations",
+          "target_columns": [
+            "id"
+          ]
+        }
+      ],
+      "unique_constraints": [
+        [
+          "criterion_id",
+          "evaluation_id"
+        ]
+      ],
+      "indexes": [
+        {
+          "columns": [
+            "id"
+          ],
+          "unique": false
+        }
+      ]
+    },
+    "evaluations": {
+      "columns": {
+        "id": {
+          "type": "INTEGER",
+          "nullable": false
+        },
+        "assignment_id": {
+          "type": "INTEGER",
+          "nullable": false
+        },
+        "overall_feedback": {
+          "type": "TEXT",
+          "nullable": true
+        },
+        "private_notes": {
+          "type": "TEXT",
+          "nullable": true
+        },
+        "total_weighted_score": {
+          "type": "FLOAT",
+          "nullable": false
+        },
+        "is_finalized": {
+          "type": "BOOL",
+          "nullable": false
+        },
+        "evaluated_at": {
+          "type": "DATETIME",
+          "nullable": true
+        }
+      },
+      "primary_key": [
+        "id"
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "assignment_id"
+          ],
+          "table": "judge_assignments",
+          "target_columns": [
+            "id"
+          ]
+        }
+      ],
+      "unique_constraints": [
+        [
+          "assignment_id"
+        ]
+      ],
+      "indexes": [
+        {
+          "columns": [
+            "id"
+          ],
+          "unique": false
+        }
+      ]
+    },
+    "judge_assignments": {
+      "columns": {
+        "id": {
+          "type": "INTEGER",
+          "nullable": false
+        },
+        "judge_id": {
+          "type": "INTEGER",
+          "nullable": false
+        },
+        "submission_id": {
+          "type": "INTEGER",
+          "nullable": false
+        },
+        "status": {
+          "type": "ENUM('PENDING','REVIEWED')",
+          "nullable": false
+        },
+        "assigned_at": {
+          "type": "DATETIME",
+          "nullable": true
+        }
+      },
+      "primary_key": [
+        "id"
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "judge_id"
+          ],
+          "table": "users",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "columns": [
+            "submission_id"
+          ],
+          "table": "submissions",
+          "target_columns": [
+            "id"
+          ]
+        }
+      ],
+      "unique_constraints": [
+        [
+          "judge_id",
+          "submission_id"
+        ]
+      ],
+      "indexes": [
+        {
+          "columns": [
+            "id"
+          ],
+          "unique": false
+        }
+      ]
+    },
+    "leaderboard_entries": {
+      "columns": {
+        "id": {
+          "type": "INTEGER",
+          "nullable": false
+        },
+        "publication_id": {
+          "type": "INTEGER",
+          "nullable": false
+        },
+        "submission_id": {
+          "type": "INTEGER",
+          "nullable": false
+        },
+        "team_name": {
+          "type": "VARCHAR(120)",
+          "nullable": false
+        },
+        "weighted_score": {
+          "type": "FLOAT",
+          "nullable": false
+        },
+        "rank": {
+          "type": "INTEGER",
+          "nullable": false
+        },
+        "display_order": {
+          "type": "INTEGER",
+          "nullable": false
+        }
+      },
+      "primary_key": [
+        "id"
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "publication_id"
+          ],
+          "table": "leaderboard_publications",
+          "target_columns": [
+            "id"
+          ]
+        }
+      ],
+      "unique_constraints": [
+        [
+          "publication_id",
+          "submission_id"
+        ]
+      ],
+      "indexes": [
+        {
+          "columns": [
+            "id"
+          ],
+          "unique": false
+        },
+        {
+          "columns": [
+            "publication_id"
+          ],
+          "unique": false
+        }
+      ]
+    },
+    "leaderboard_publications": {
+      "columns": {
+        "id": {
+          "type": "INTEGER",
+          "nullable": false
+        },
+        "track": {
+          "type": "VARCHAR(80)",
+          "nullable": false
+        },
+        "is_published": {
+          "type": "BOOL",
+          "nullable": false
+        },
+        "published_at": {
+          "type": "DATETIME",
+          "nullable": false
+        },
+        "unpublished_at": {
+          "type": "DATETIME",
+          "nullable": true
+        }
+      },
+      "primary_key": [
+        "id"
+      ],
+      "foreign_keys": [],
+      "unique_constraints": [],
+      "indexes": [
+        {
+          "columns": [
+            "id"
+          ],
+          "unique": false
+        },
+        {
+          "columns": [
+            "is_published"
+          ],
+          "unique": false
+        },
+        {
+          "columns": [
+            "track"
+          ],
+          "unique": false
+        }
+      ]
+    },
+    "rubric_criteria": {
+      "columns": {
+        "id": {
+          "type": "INTEGER",
+          "nullable": false
+        },
+        "name": {
+          "type": "VARCHAR(100)",
+          "nullable": false
+        },
+        "description": {
+          "type": "TEXT",
+          "nullable": true
+        },
+        "max_score": {
+          "type": "INTEGER",
+          "nullable": false
+        },
+        "weight": {
+          "type": "FLOAT",
+          "nullable": false
+        },
+        "display_order": {
+          "type": "INTEGER",
+          "nullable": false
+        }
+      },
+      "primary_key": [
+        "id"
+      ],
+      "foreign_keys": [],
+      "unique_constraints": [
+        [
+          "name"
+        ]
+      ],
+      "indexes": [
+        {
+          "columns": [
+            "id"
+          ],
+          "unique": false
+        }
+      ]
+    },
+    "submissions": {
+      "columns": {
+        "id": {
+          "type": "INTEGER",
+          "nullable": false
+        },
+        "team_id": {
+          "type": "INTEGER",
+          "nullable": false
+        },
+        "title": {
+          "type": "VARCHAR(180)",
+          "nullable": false
+        },
+        "tagline": {
+          "type": "VARCHAR(280)",
+          "nullable": false
+        },
+        "description": {
+          "type": "TEXT",
+          "nullable": false
+        },
+        "tech_stack": {
+          "type": "VARCHAR(300)",
+          "nullable": true
+        },
+        "repo_url": {
+          "type": "VARCHAR(500)",
+          "nullable": false
+        },
+        "demo_url": {
+          "type": "VARCHAR(500)",
+          "nullable": true
+        },
+        "document_url": {
+          "type": "VARCHAR(500)",
+          "nullable": true
+        },
+        "status": {
+          "type": "ENUM('DRAFT','SEALED')",
+          "nullable": false
+        },
+        "seal_hash": {
+          "type": "VARCHAR(32)",
+          "nullable": true
+        },
+        "submitted_at": {
+          "type": "DATETIME",
+          "nullable": true
+        },
+        "updated_at": {
+          "type": "DATETIME",
+          "nullable": true
+        }
+      },
+      "primary_key": [
+        "id"
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "team_id"
+          ],
+          "table": "teams",
+          "target_columns": [
+            "id"
+          ]
+        }
+      ],
+      "unique_constraints": [
+        [
+          "team_id"
+        ]
+      ],
+      "indexes": [
+        {
+          "columns": [
+            "id"
+          ],
+          "unique": false
+        }
+      ]
+    },
+    "team_members": {
+      "columns": {
+        "id": {
+          "type": "INTEGER",
+          "nullable": false
+        },
+        "team_id": {
+          "type": "INTEGER",
+          "nullable": false
+        },
+        "user_id": {
+          "type": "INTEGER",
+          "nullable": false
+        },
+        "role_in_team": {
+          "type": "VARCHAR(80)",
+          "nullable": true
+        },
+        "joined_at": {
+          "type": "DATETIME",
+          "nullable": true
+        }
+      },
+      "primary_key": [
+        "id"
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "team_id"
+          ],
+          "table": "teams",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "columns": [
+            "user_id"
+          ],
+          "table": "users",
+          "target_columns": [
+            "id"
+          ]
+        }
+      ],
+      "unique_constraints": [
+        [
+          "team_id",
+          "user_id"
+        ]
+      ],
+      "indexes": [
+        {
+          "columns": [
+            "id"
+          ],
+          "unique": false
+        }
+      ]
+    },
+    "teams": {
+      "columns": {
+        "id": {
+          "type": "INTEGER",
+          "nullable": false
+        },
+        "name": {
+          "type": "VARCHAR(120)",
+          "nullable": false
+        },
+        "track": {
+          "type": "VARCHAR(80)",
+          "nullable": false
+        },
+        "kamon_symbol": {
+          "type": "VARCHAR(50)",
+          "nullable": false
+        },
+        "invite_code": {
+          "type": "VARCHAR(16)",
+          "nullable": false
+        },
+        "created_by": {
+          "type": "INTEGER",
+          "nullable": false
+        },
+        "created_at": {
+          "type": "DATETIME",
+          "nullable": true
+        }
+      },
+      "primary_key": [
+        "id"
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "created_by"
+          ],
+          "table": "users",
+          "target_columns": [
+            "id"
+          ]
+        }
+      ],
+      "unique_constraints": [
+        [
+          "invite_code"
+        ],
+        [
+          "name"
+        ]
+      ],
+      "indexes": [
+        {
+          "columns": [
+            "id"
+          ],
+          "unique": false
+        }
+      ]
+    },
+    "users": {
+      "columns": {
+        "id": {
+          "type": "INTEGER",
+          "nullable": false
+        },
+        "full_name": {
+          "type": "VARCHAR(120)",
+          "nullable": false
+        },
+        "email": {
+          "type": "VARCHAR(191)",
+          "nullable": false
+        },
+        "password_hash": {
+          "type": "VARCHAR(255)",
+          "nullable": false
+        },
+        "role": {
+          "type": "ENUM('PARTICIPANT','JUDGE','ADMIN')",
+          "nullable": false
+        },
+        "avatar_url": {
+          "type": "VARCHAR(500)",
+          "nullable": true
+        },
+        "created_at": {
+          "type": "DATETIME",
+          "nullable": true
+        }
+      },
+      "primary_key": [
+        "id"
+      ],
+      "foreign_keys": [],
+      "unique_constraints": [],
+      "indexes": [
+        {
+          "columns": [
+            "email"
+          ],
+          "unique": true
+        },
+        {
+          "columns": [
+            "id"
+          ],
+          "unique": false
+        }
+      ]
+    }
+  }
+}

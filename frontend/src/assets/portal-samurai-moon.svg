@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 1200" fill="none">
+  <defs>
+    <radialGradient id="moon" cx="0" cy="0" r="1" gradientTransform="matrix(0 300 -300 0 450 472)" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#f12731"/>
+      <stop offset=".72" stop-color="#b5091d"/>
+      <stop offset="1" stop-color="#5e0712"/>
+    </radialGradient>
+    <linearGradient id="smoke" x1="450" x2="450" y1="70" y2="1160" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#080708" stop-opacity="0"/>
+      <stop offset=".55" stop-color="#080708" stop-opacity=".8"/>
+      <stop offset="1" stop-color="#080708" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="moon-glow" x="90" y="112" width="720" height="720" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse">
+      <feGaussianBlur stdDeviation="34"/>
+    </filter>
+  </defs>
+  <circle cx="450" cy="472" r="310" fill="#d20d22" opacity=".55" filter="url(#moon-glow)"/>
+  <circle cx="450" cy="472" r="278" fill="url(#moon)"/>
+  <path d="M211 447c57-68 111-53 169-102 43-36 54-91 115-112-24 47 10 69 44 102 53 51 77 101 109 160-53-33-91-22-132-7-72 26-121 2-183 30-45 21-74 55-146 57 42-38 25-81 24-128Z" fill="#ff5552" opacity=".16"/>
+  <path d="M526 328c24-39 61-61 99-60 28 1 43 13 54 28l-16 13c-22-13-40-16-60-10-25 8-44 25-58 51l-19-22Z" fill="#080708"/>
+  <path d="M568 295c16-34 20-67 9-101-7-22-20-42-43-64 4 43-6 69-22 95-13 22-17 42-9 68l65 2Z" fill="#080708"/>
+  <path d="M526 318c-27-12-52-12-77 0l-37 18 42 13 70-8 39 15 34-20-31-22-40 4Zm-51 14-77 17 70 11 67-9 58 16 31-18-53-24-96 7Z" fill="#080708"/>
+  <path d="M513 355c-25 16-40 43-47 82l-15 93 47 42 94-12 47-94-31-86-49-32-46 7Z" fill="#080708"/>
+  <path d="m490 385-89 73-64 20 24 17 68-7 91-54-30-49Zm113 6 76 32 41 59-22 13-55-39-69-16 29-49Z" fill="#080708"/>
+  <path d="m478 493-82 72-57 21 13 19 75-14 76-53-25-45Zm105 4 65 58 45 19-16 19-69-19-58-43 33-34Z" fill="#080708"/>
+  <path d="m493 548-28 92-41 94 27 16 66-82 34-73-58-47Zm72-8 53 82 66 64-24 23-91-49-51-67 47-53Z" fill="#080708"/>
+  <path d="m446 719-61 69-33 42 19 12 70-35 45-61-40-27Zm177-18 83 40 56 50-16 17-92-27-58-47 27-33Z" fill="#080708"/>
+  <path d="M105 1027c150-47 244-25 345-38 108-14 223-48 345 1-114 16-203 59-335 68-133 9-237-7-355 17 54-31 81-38 0-48Z" fill="#050506"/>
+  <path d="M105 680c134 33 205 6 306 23 102 18 196 67 384 18-99 69-186 82-284 57-122-31-206-17-406 29v-127Z" fill="url(#smoke)" opacity=".76"/>
+</svg>
