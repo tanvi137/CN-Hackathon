@@ -20,7 +20,8 @@ function RecoveryCard({ title, children }) {
 }
 
 export function ForgotPassword() {
-  const [email, setEmail] = useState('')
+  const location = useLocation()
+  const [email, setEmail] = useState(() => typeof location.state?.email === 'string' ? location.state.email : '')
   const [pending, setPending] = useState(false)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')

@@ -13,6 +13,7 @@ export default function StudentAuthPanel({ onAuthenticated, description }) {
   const [confirmPassword, setConfirmPassword] = useState('')
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
+  const [registrationConflict, setRegistrationConflict] = useState(false)
   const [fieldErrors, setFieldErrors] = useState({})
   const registering = mode === 'register'
   const clearField = (name) => setFieldErrors((previous) => {
@@ -27,6 +28,7 @@ export default function StudentAuthPanel({ onAuthenticated, description }) {
     event.preventDefault()
     if (pending) return
     setError('')
+    setRegistrationConflict(false)
     const issues = {}
     if (registering && fullName.trim().length < 2) issues.full_name = 'Enter at least 2 characters.'
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) issues.email = 'Enter a valid email address.'
@@ -51,7 +53,10 @@ export default function StudentAuthPanel({ onAuthenticated, description }) {
         }
         if (Object.keys(fields).length) setFieldErrors(fields)
         else setError('Check the account details and try again.')
-      } else if (registering && err.status === 400) setError('Unable to create the account. Try signing in or using another email address.')
+      } else if (registering && err.status === 400) {
+        setRegistrationConflict(true)
+        setError('Unable to create an account with these details. If you already have an account, sign in or reset your password.')
+      }
       else if (err.status === 429) setError('Too many attempts. Wait a moment before trying again.')
       else setError(getAuthErrorMessage(err))
     } finally {
@@ -69,8 +74,8 @@ export default function StudentAuthPanel({ onAuthenticated, description }) {
         <h1 id="auth-title">{registering ? 'Create your student account.' : 'Welcome back.'}</h1>
         <p className="auth-card__copy">{description || 'Sign in to access your Project Studio account and learning workspace.'}</p>
         <div className="auth-tabs" role="group" aria-label="Student account options">
-          <button type="button" aria-pressed={!registering} className={!registering ? 'is-active' : ''} onClick={() => { setMode('login'); setError(''); setFieldErrors({}) }}>Sign in</button>
-          <button type="button" aria-pressed={registering} className={registering ? 'is-active' : ''} onClick={() => { setMode('register'); setError(''); setFieldErrors({}) }}>Create account</button>
+          <button type="button" aria-pressed={!registering} className={!registering ? 'is-active' : ''} onClick={() => { setMode('login'); setError(''); setRegistrationConflict(false); setFieldErrors({}); setPassword(''); setConfirmPassword('') }}>Sign in</button>
+          <button type="button" aria-pressed={registering} className={registering ? 'is-active' : ''} onClick={() => { setMode('register'); setError(''); setRegistrationConflict(false); setFieldErrors({}); setPassword(''); setConfirmPassword('') }}>Create account</button>
         </div>
         <form className="participant-form auth-form" onSubmit={submit} noValidate>
           {registering && <label>Full name<input {...fieldA11y('full_name')} autoComplete="name" required minLength={2} maxLength={120} value={fullName} onChange={(event) => { setFullName(event.target.value); clearField('full_name') }} />{fieldError('full_name')}</label>}
@@ -80,6 +85,10 @@ export default function StudentAuthPanel({ onAuthenticated, description }) {
           {!registering && <Link className="auth-recovery-link" to="/forgot-password">Forgot password?</Link>}
           {registering && <><PasswordField id="participant-password-confirm" label="Confirm password" value={confirmPassword} onChange={(event) => { setConfirmPassword(event.target.value); clearField('confirm') }} autoComplete="new-password" maxLength={128} />{fieldError('confirm')}</>}
           {error && <p className="participant-alert participant-alert--error" role="alert">{error}</p>}
+          {registrationConflict && <div className="auth-recovery-link">
+            <button type="button" onClick={() => { setMode('login'); setError(''); setRegistrationConflict(false); setFieldErrors({}); setPassword(''); setConfirmPassword('') }}>Sign in instead</button>
+            {' · '}<Link to="/forgot-password" state={{ email: email.trim() }}>Reset password</Link>
+          </div>}
           <button className="participant-button participant-button--primary auth-submit" type="submit" disabled={pending}>
             {pending ? <LoaderCircle className="is-spinning" size={17} /> : <LockKeyhole size={16} />}
             {pending ? 'Opening your workspace…' : registering ? 'Create student account' : 'Open student workspace'}

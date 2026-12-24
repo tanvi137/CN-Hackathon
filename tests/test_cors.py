@@ -25,7 +25,7 @@ def development_settings(monkeypatch):
     return Settings(_env_file=None, ENVIRONMENT="development")
 
 
-@pytest.mark.parametrize("origin", ["http://localhost:5173", "http://localhost:5174"])
+@pytest.mark.parametrize("origin", ["http://localhost:5173", "http://localhost:5174", "http://localhost:5175"])
 @pytest.mark.parametrize("method", ["GET", "POST", "PATCH", "DELETE"])
 def test_development_preflight_allows_studio_requests(development_settings, origin, method):
     response = client_for(development_settings).options("/probe", headers={
@@ -42,7 +42,7 @@ def test_development_preflight_allows_studio_requests(development_settings, orig
     assert "content-type" in allowed_headers
 
 
-@pytest.mark.parametrize("origin", ["https://untrusted.example", "http://localhost:5175"])
+@pytest.mark.parametrize("origin", ["https://untrusted.example", "http://localhost:5176"])
 def test_development_rejects_unapproved_origins(development_settings, origin):
     client = client_for(development_settings)
     response = client.options("/probe", headers={

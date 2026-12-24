@@ -360,3 +360,4 @@
 }
 .auth-field-error { color: #ffb6b6; font-size: 12px; }
 .auth-recovery-link { color: #d6a84b; font-size: 12px; justify-self: start; }
+.auth-recovery-link button { color: inherit; font: inherit; background: none; border: 0; padding: 0; text-decoration: underline; cursor: pointer; }
