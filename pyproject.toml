@@ -1,2 +1,24 @@
+[project]
+name = "project-studio-api"
+version = "1.0.0"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "fastapi==0.166.0",
+  "starlette==1.6.0",
+  "uvicorn[standard]==0.30.6",
+  "sqlalchemy==2.0.35",
+  "pymysql==1.1.1",
+  "pydantic[email]==2.9.2",
+  "pydantic-settings==2.5.2",
+  "PyJWT[crypto]==2.15.1",
+  "passlib[bcrypt]==1.7.4",
+  "bcrypt==4.0.1",
+  "python-multipart==0.0.31",
+  "redis==6.4.0",
+  "alembic==1.17.2",
+  "boto3==1.42.26",
+  "pypdf==6.21.4",
+]
+
 [tool.vercel]
 entrypoint = "vercel_entry:app"
