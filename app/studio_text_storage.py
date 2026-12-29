@@ -39,6 +39,10 @@ class StudioTextStorage:
             return self.fallback.put_file(key, source_path)
         if not validate_text(source_path):
             raise ValueError("Invalid text document")
+        # Text is validated in a private temporary file before storage.
+        # Quarantine bytes do not need a second persistent database object.
+        if key.startswith(PREFIX + "quarantine/"):
+            return
         self.db.add(StudioTextObject(storage_key=key, content=source_path.read_bytes()))
         self.db.flush()
 
