@@ -590,3 +590,32 @@ def test_project_objectives_legacy_text_remains_readable(studio_api):
     assert response.status_code == 200, response.text
     assert response.json()["objectives"] == "A legacy free-form objective string."
 
+
+
+def test_invitation_creation_survives_mail_failure(studio_api, monkeypatch):
+    from app.email_delivery import EmailDeliveryUnavailable, SMTPEmailDelivery
+
+    client, sessions, _ = studio_api
+    owner = _register(client, "mail-owner@example.com")
+    project_id = _create_project(client, owner).json()["id"]
+    calls = []
+
+    def unavailable(self, recipient, url):
+        calls.append(recipient)
+        raise EmailDeliveryUnavailable("timeout")
+
+    monkeypatch.setattr(SMTPEmailDelivery, "send_invitation", unavailable)
+    response = client.post(f"/api/studio/projects/{project_id}/invitations",
+                           json={"email": "mail-student@example.com", "permission": "viewer"},
+                           headers=_auth(owner))
+    assert response.status_code == 201
+    assert not calls
+    invite = response.json()
+    token = parse_qs(urlsplit(invite["invitation_url"]).query)["token"][0]
+    endpoint = f"/api/studio/projects/{project_id}/invitations/{invite['id']}/send"
+    assert client.post(endpoint, json={"token": token}, headers=_auth(owner)).status_code == 503
+    assert calls == ["mail-student@example.com"]
+    with sessions() as db:
+        stored = db.query(StudioProjectInvitation).filter_by(id=invite["id"]).one()
+        assert stored.revoked_at is None
+        assert stored.last_sent_at is None

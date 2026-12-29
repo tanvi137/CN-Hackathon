@@ -358,16 +358,6 @@ def create_invitation(
     db.commit()
     db.refresh(invitation)
     invitation_url = f"{base_url}/studio/invitations/accept?token={quote(raw_token)}"
-    email_sent = False
-    try:
-        SMTPEmailDelivery().send_invitation(invited_email, invitation_url)
-        email_sent = True
-    except EmailDeliveryUnavailable:
-        # The link remains usable for manual sharing when SMTP is unavailable.
-        pass
-    if email_sent:
-        invitation.last_sent_at = datetime.now(timezone.utc)
-        db.commit()
     return StudioInvitationOut(
         id=invitation.id,
         project_id=invitation.project_id,
@@ -375,8 +365,47 @@ def create_invitation(
         permission=invitation.permission,
         expires_at=invitation.expires_at,
         invitation_url=invitation_url,
-        email_sent=email_sent,
+        email_sent=False,
     )
+
+
+@router.post("/projects/{project_id}/invitations/{invitation_id}/send")
+def send_invitation_email(
+    project_id: int,
+    invitation_id: int,
+    payload: StudioInvitationAccept,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_studio_student),
+):
+    _, permission = _project_access(db, project_id, current_user)
+    if permission not in {"owner", "editor"}:
+        raise HTTPException(status_code=403, detail="Invitation permission is required.")
+    invitation = db.query(StudioProjectInvitation).filter(
+        StudioProjectInvitation.id == invitation_id,
+        StudioProjectInvitation.project_id == project_id,
+    ).first()
+    now = datetime.now(timezone.utc)
+    if invitation is None:
+        raise HTTPException(status_code=404, detail="Invitation not found.")
+    expiry = invitation.expires_at
+    if expiry.tzinfo is None:
+        expiry = expiry.replace(tzinfo=timezone.utc)
+    digest = hashlib.sha256(payload.token.encode("utf-8")).hexdigest()
+    if (not secrets.compare_digest(digest, invitation.token_hash)
+        or invitation.revoked_at or invitation.accepted_at or expiry <= now):
+        raise HTTPException(status_code=409, detail="Invitation is no longer available.")
+    if permission == "editor" and invitation.permission != "viewer":
+        raise HTTPException(status_code=403, detail="Editors may invite Viewers only.")
+    if invitation.last_sent_at:
+        return {"email_sent": True}
+    url = f"{_public_app_url()}/studio/invitations/accept?token={quote(payload.token)}"
+    try:
+        SMTPEmailDelivery().send_invitation(invitation.invited_email, url)
+    except EmailDeliveryUnavailable:
+        raise HTTPException(status_code=503, detail="Email delivery is unavailable. Share the invitation link or open a Gmail draft.") from None
+    invitation.last_sent_at = datetime.now(timezone.utc)
+    db.commit()
+    return {"email_sent": True}
 
 
 @router.post(

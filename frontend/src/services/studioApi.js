@@ -45,6 +45,9 @@ export const studioApi = {
     return studentRequest(`${project(id)}/members/${encodeURIComponent(memberId)}`, { method: 'DELETE', token })
   },
   createInvitation(id, payload, token) { return post(`${project(id)}/invitations`, payload, token) },
+  sendInvitation(id, invitationId, invitationToken, token) {
+    return post(`${project(id)}/invitations/${encodeURIComponent(invitationId)}/send`, { token: invitationToken }, token)
+  },
   revokeInvitation(id, invitationId, token) {
     return post(`${project(id)}/invitations/${encodeURIComponent(invitationId)}/revoke`, undefined, token)
   },
