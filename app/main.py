@@ -169,12 +169,13 @@ async def lifespan(app: FastAPI):
                 raise RuntimeError("Production startup must use the guarded app.production launcher.")
             verify_production_schema()
             validate_rate_limit_backend()
-            validate_scanner()
-            storage = build_storage()
-            if settings.UPLOAD_STORAGE_BACKEND == "local":
-                storage.root.mkdir(parents=True, exist_ok=True)
-            if not storage.ping():
-                raise RuntimeError("Configured upload storage is unavailable")
+            if not settings.DOCUMENT_STORAGE_DISABLED:
+                validate_scanner()
+                storage = build_storage()
+                if settings.UPLOAD_STORAGE_BACKEND == "local":
+                    storage.root.mkdir(parents=True, exist_ok=True)
+                if not storage.ping():
+                    raise RuntimeError("Configured upload storage is unavailable")
         elif settings.ENVIRONMENT.lower() in {"development", "test"}:
             if engine.dialect.name == "sqlite" and os.environ.get("SQLITE_AUTO_CREATE") == "1":
                 Base.metadata.create_all(bind=engine)
@@ -312,9 +313,10 @@ def readiness_check(db=Depends(get_db)):
     if settings.ENVIRONMENT.lower() == "production":
         try:
             validate_rate_limit_backend()
-            validate_scanner()
-            if not build_storage().ping():
-                raise RuntimeError("Storage unavailable")
+            if not settings.DOCUMENT_STORAGE_DISABLED:
+                validate_scanner()
+                if not build_storage().ping():
+                    raise RuntimeError("Storage unavailable")
         except Exception as exc:
             logger.warning(
                 "readiness_dependency_failed",

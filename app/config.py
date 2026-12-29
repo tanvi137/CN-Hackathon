@@ -22,6 +22,7 @@ class Settings(BaseSettings):
     UPLOAD_IP_LIMIT: int = 30
     RATE_LIMIT_WINDOW_SECONDS: int = 60
     UPLOAD_STORAGE_BACKEND: str = "local"
+    DOCUMENT_STORAGE_DISABLED: bool = False
     UPLOAD_STORAGE_PATH: str = "uploads/scroll_docs"
     S3_BUCKET: str | None = None
     S3_REGION: str | None = None
@@ -159,15 +160,15 @@ class Settings(BaseSettings):
                 raise ValueError("Production REDIS_URL must use TLS (rediss://)")
             if "UPLOAD_STORAGE_BACKEND" not in self.model_fields_set:
                 raise ValueError("Production requires explicit UPLOAD_STORAGE_BACKEND")
-            if "MALWARE_SCANNER" not in self.model_fields_set or self.MALWARE_SCANNER != "clamav":
+            if not self.DOCUMENT_STORAGE_DISABLED and ("MALWARE_SCANNER" not in self.model_fields_set or self.MALWARE_SCANNER != "clamav"):
                 raise ValueError("Production requires MALWARE_SCANNER=clamav")
-            if "CLAMAV_HOST" not in self.model_fields_set or not self.CLAMAV_HOST:
+            if not self.DOCUMENT_STORAGE_DISABLED and ("CLAMAV_HOST" not in self.model_fields_set or not self.CLAMAV_HOST):
                 raise ValueError("Production requires CLAMAV_HOST")
-            if self.UPLOAD_STORAGE_BACKEND == "s3" and not self.S3_BUCKET:
+            if not self.DOCUMENT_STORAGE_DISABLED and self.UPLOAD_STORAGE_BACKEND == "s3" and not self.S3_BUCKET:
                 raise ValueError("S3_BUCKET is required for S3 upload storage")
-            if self.UPLOAD_STORAGE_BACKEND == "local" and not self.UPLOAD_STORAGE_PATH:
+            if not self.DOCUMENT_STORAGE_DISABLED and self.UPLOAD_STORAGE_BACKEND == "local" and not self.UPLOAD_STORAGE_PATH:
                 raise ValueError("UPLOAD_STORAGE_PATH is required for local upload storage")
-            if self.UPLOAD_STORAGE_BACKEND == "local" and "UPLOAD_STORAGE_PATH" not in self.model_fields_set:
+            if not self.DOCUMENT_STORAGE_DISABLED and self.UPLOAD_STORAGE_BACKEND == "local" and "UPLOAD_STORAGE_PATH" not in self.model_fields_set:
                 raise ValueError("Production requires an explicit UPLOAD_STORAGE_PATH")
             if self.UPLOAD_STORAGE_BACKEND not in {"local", "s3"}:
                 raise ValueError("UPLOAD_STORAGE_BACKEND must be local or s3")

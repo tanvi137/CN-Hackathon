@@ -31,6 +31,10 @@ logger = logging.getLogger("app.uploads")
 
 
 def get_document_storage() -> PrivateStorage:
+    from app.config import settings
+
+    if settings.DOCUMENT_STORAGE_DISABLED:
+        raise HTTPException(status_code=503, detail="Document storage is temporarily unavailable.")
     return build_storage(local_root=UPLOAD_DIR)
 
 
