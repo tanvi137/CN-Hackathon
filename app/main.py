@@ -87,8 +87,10 @@ def verify_migration_schema(bind):
         if "alembic_version" not in existing_tables:
             raise RuntimeError("Database migration version is missing; adopt the schema before startup.")
         migration_version = connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one_or_none()
-        if migration_version != SCHEMA_REVISION:
-            raise RuntimeError("Database is not at the required migration revision.")
+        # 0012 only adds an optional private text table. The 0011 API can
+        # safely run against either revision while text uploads are disabled.
+        if migration_version not in {SCHEMA_REVISION, "0012_studio_text_objects"}:
+            raise RuntimeError("Database is not at a supported migration revision.")
         if connection.dialect.name == "mysql":
             tidb_invitation_exception = invitation_check_is_incompatible(connection, schema_inspector)
             for name, table in Base.metadata.tables.items():
