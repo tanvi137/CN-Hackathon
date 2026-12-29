@@ -72,3 +72,11 @@ The original hackathon teams, submissions, documents, Judge assignments, evaluat
 ## Production considerations
 
 Use HTTPS, a secret manager, restricted database accounts, private durable storage, backups and restore rehearsals, Redis over TLS and a maintained malware scanner. Configure trusted ingress, monitoring, SMTP delivery and provider privacy controls. Local Compose settings and localhost links are intended for development. Background email delivery is best-effort within the API process; use a durable delivery queue and monitoring for production.
+
+## Mac demo with Cloudflare Quick Tunnel
+
+Keep Docker Desktop running and start the local Compose services using the private environment files described above. Verify `http://127.0.0.1:8000/ready` before exposing the API.
+
+Run `cloudflared tunnel --url http://127.0.0.1:8000 --no-autoupdate` in a terminal and keep it running. Set the Vercel Production `VITE_API_BASE_URL` to the generated HTTPS tunnel origin and redeploy the frontend. Verify the public `/ready` endpoint and login. Keep the Mac awake and connected.
+
+Quick Tunnel addresses can change after a restart and have no uptime guarantee. Update the Vercel variable and redeploy whenever the address changes. Keep environment files and credentials private.
