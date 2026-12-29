@@ -41,6 +41,7 @@ from app.storage import PrivateStorage, build_storage
 from app.config import settings
 from app.malware import ScanResult
 from app.studio_text_storage import StudioTextStorage, TEXT_LIMIT, validate_text
+from app.studio_binary_validation import BINARY_LIMIT, validate_binary
 
 
 router = APIRouter(prefix="/api/studio", tags=["Project Studio Documents and Versions"])
@@ -65,6 +66,15 @@ def get_studio_storage(db: Session = Depends(get_db)) -> PrivateStorage:
             return fallback
         raise HTTPException(status_code=503, detail="Text upload storage has not been migrated yet.")
     return StudioTextStorage(db, fallback)
+
+
+class ValidatedBinaryScanner:
+    """Structural validation only; uploads remain private attachments."""
+    def __init__(self, extension):
+        self.extension = extension
+
+    def scan(self, path: Path) -> ScanResult:
+        return ScanResult(ScanState.CLEAN if validate_binary(path, self.extension) else ScanState.FAILED)
 
 
 class ValidatedTextScanner:
@@ -351,14 +361,22 @@ async def upload_project_document(
         raise HTTPException(status_code=400, detail="File type or content is invalid.")
 
     text_upload = settings.STUDIO_TEXT_UPLOADS_ENABLED and extension in {".txt", ".md"}
-    if settings.DOCUMENT_STORAGE_DISABLED and not text_upload:
-        raise HTTPException(status_code=503, detail="PDF and DOCX uploads are temporarily unavailable.")
-    temporary_path, total_bytes, file_hash = await _stage_and_validate(file, extension, TEXT_LIMIT if text_upload else MAX_FILE_BYTES)
+    binary_upload = (settings.STUDIO_TEXT_UPLOADS_ENABLED and extension in {".pdf", ".docx"}
+                     and isinstance(storage, StudioTextStorage))
+    if settings.DOCUMENT_STORAGE_DISABLED and not (text_upload or binary_upload):
+        raise HTTPException(status_code=503, detail="Document storage is temporarily unavailable.")
+    limit = TEXT_LIMIT if text_upload else BINARY_LIMIT if binary_upload else MAX_FILE_BYTES
+    temporary_path, total_bytes, file_hash = await _stage_and_validate(file, extension, limit)
     if text_upload:
         if not validate_text(temporary_path):
             temporary_path.unlink(missing_ok=True)
             raise HTTPException(status_code=400, detail="Use a nonempty UTF-8 text file up to 256 KB.")
         scanner = ValidatedTextScanner()
+    elif binary_upload:
+        if not validate_binary(temporary_path, extension):
+            temporary_path.unlink(missing_ok=True)
+            raise HTTPException(status_code=400, detail="Use a valid, unencrypted PDF or DOCX without active content or external links.")
+        scanner = ValidatedBinaryScanner(extension)
     if scanner is None:
         temporary_path.unlink(missing_ok=True)
         raise HTTPException(status_code=503, detail="Malware scanning is unavailable.")
@@ -366,9 +384,9 @@ async def upload_project_document(
     suffix = uuid.uuid4().hex
     quarantine_key = f"quarantine/studio_{project.id}_v{version.version_number}_{suffix}{extension}"
     storage_key = f"studio/project_{project.id}/version_{version.version_number}/{suffix}{extension}"
-    if text_upload:
+    if text_upload or binary_upload:
         quarantine_key = "dbtext/quarantine/" + suffix
-        storage_key = "dbtext/studio/" + suffix
+        storage_key = ("dbtext/binary/" + suffix + extension if binary_upload else "dbtext/studio/" + suffix)
     try:
         try:
             storage.put_file(quarantine_key, temporary_path)

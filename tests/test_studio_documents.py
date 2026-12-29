@@ -21,6 +21,7 @@ from app.malware import ScanResult, ScanState, get_scanner
 from app.models import StudioProjectDocument, StudioProjectMember, StudioProjectVersion, User
 from app.rate_limiting import get_rate_limit_store
 from app.routers.submissions import get_document_storage
+from app.routers.studio_documents import get_studio_storage
 from app.storage import LocalPrivateStorage
 
 
@@ -93,12 +94,14 @@ def document_api(tmp_path):
     app.dependency_overrides[get_db] = override_get_db
     app.dependency_overrides[get_rate_limit_store] = lambda: None
     app.dependency_overrides[get_document_storage] = lambda: storage
+    app.dependency_overrides[get_studio_storage] = lambda: storage
     app.dependency_overrides[get_scanner] = lambda: scanner
     client = TestClient(app)
     yield client, TestSession, storage, scanner
     app.dependency_overrides.pop(get_db, None)
     app.dependency_overrides.pop(get_rate_limit_store, None)
     app.dependency_overrides.pop(get_document_storage, None)
+    app.dependency_overrides.pop(get_studio_storage, None)
     app.dependency_overrides.pop(get_scanner, None)
     engine.dispose()
 
@@ -227,7 +230,7 @@ def test_upload_rejects_oversized_and_malware_files(document_api):
 
     scanner.state = ScanState.INFECTED
     infected = _upload(
-        client, owner, project_id, version["id"], "infected.txt", b"malware fixture", "text/plain"
+        client, owner, project_id, version["id"], "infected.pdf", _pdf_with_text(), "application/pdf"
     )
     assert infected.status_code == 400
     with TestSession() as db:
@@ -460,3 +463,37 @@ def test_extraction_is_version_scoped_and_private(document_api):
         headers=_headers(owner),
     ).status_code == 404
 
+
+
+@pytest.mark.parametrize(("filename", "content", "mime"), [
+    ("brief.pdf", _pdf_with_text(), "application/pdf"),
+    ("spec.docx", _docx_bytes(), "application/vnd.openxmlformats-officedocument.wordprocessingml.document"),
+])
+def test_private_database_binary_upload(document_api, monkeypatch, filename, content, mime):
+    from fastapi import Depends
+    from app.config import settings
+    from app.routers.studio_documents import get_studio_storage
+    from app.studio_text_storage import StudioTextStorage
+
+    client, sessions, _, _ = document_api
+    monkeypatch.setattr(settings, "DOCUMENT_STORAGE_DISABLED", True)
+    monkeypatch.setattr(settings, "STUDIO_TEXT_UPLOADS_ENABLED", True)
+
+    def private_storage(db=Depends(get_db)):
+        return StudioTextStorage(db)
+
+    app.dependency_overrides[get_studio_storage] = private_storage
+    try:
+        owner = _register(client, f"binary-{filename.split('.')[0]}@example.com")
+        project_id = _create_project(client, owner)["id"]
+        version = _create_version(client, owner, project_id)
+        response = _upload(client, owner, project_id, version["id"], filename, content, mime)
+        assert response.status_code == 201, response.text
+        document_id = response.json()["id"]
+        url = f"/api/studio/projects/{project_id}/versions/{version['id']}/documents/{document_id}"
+        assert client.get(url + "/download", headers=_headers(owner)).content == content
+        extraction = client.post(url + "/extract", headers=_headers(owner))
+        assert extraction.status_code == 200, extraction.text
+        assert extraction.json()["status"] == "succeeded"
+    finally:
+        app.dependency_overrides.pop(get_studio_storage, None)

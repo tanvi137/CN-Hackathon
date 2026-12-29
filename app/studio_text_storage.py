@@ -5,6 +5,7 @@ import unicodedata
 from sqlalchemy.orm import Session
 
 from app.models import StudioTextObject
+from app.studio_binary_validation import validate_binary
 
 TEXT_LIMIT = 256 * 1024
 PREFIX = "dbtext/"
@@ -37,12 +38,15 @@ class StudioTextStorage:
             if self.fallback is None:
                 raise RuntimeError("Private storage unavailable")
             return self.fallback.put_file(key, source_path)
-        if not validate_text(source_path):
+        if key.startswith(PREFIX + "quarantine/"):
+            return
+        if key.startswith(PREFIX + "binary/"):
+            if not validate_binary(source_path, Path(key).suffix):
+                raise ValueError("Invalid binary document")
+        elif not validate_text(source_path):
             raise ValueError("Invalid text document")
         # Text is validated in a private temporary file before storage.
         # Quarantine bytes do not need a second persistent database object.
-        if key.startswith(PREFIX + "quarantine/"):
-            return
         self.db.add(StudioTextObject(storage_key=key, content=source_path.read_bytes()))
         self.db.flush()
 
