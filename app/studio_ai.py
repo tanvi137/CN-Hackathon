@@ -470,18 +470,91 @@ class OpenAICompatibleStudioProvider:
         return StudioProviderEvaluation.model_validate(parsed)
 
 
+# A local, transparent checklist for installations without an AI service.
+# Ratings describe documented indicators only and require human review.
+LOCAL_INDICATORS = {
+    "problem_clarity": ("problem_statement", ("problem", "challenge", "need", "lack", "difficult")),
+    "objectives_success": ("objectives", ("measure", "accuracy", "target", "test", "success", "%")),
+    "innovation_originality": ("proposed_solution", ("novel", "unique", "compared", "existing", "different")),
+    "technical_implementation": ("technical_approach", ("architecture", "algorithm", "database", "prototype", "implement", "test")),
+    "feasibility_constraints": ("constraints", ("budget", "time", "resource", "risk", "limit", "cost")),
+    "problem_solving": ("proposed_solution", ("because", "therefore", "trade-off", "alternative", "approach")),
+    "usability_user_fit": ("proposed_solution", ("user", "accessib", "usability", "feedback", "interface")),
+    "documentation_completeness": ("additional_context", ("document", "method", "reference", "result", "scope")),
+}
+
+
+@dataclass(frozen=True)
+class LocalStudioChecklistProvider:
+    provider_name: str = "local_checklist"
+    model_name: str = "documented-indicators-v1"
+
+    def evaluate(self, context: StudioEvaluationContext):
+        from app.schemas import StudioProviderEvaluation
+
+        results = []
+        for criterion in context.rubric:
+            key = criterion["key"]
+            rule = LOCAL_INDICATORS.get(key)
+            if rule is None:
+                results.append({
+                    "criterion_key": key, "rating_status": "not_assessable",
+                    "explanation": "This criterion has no local checklist rule.",
+                    "missing_evidence": ["A human assessment is needed."],
+                })
+                continue
+            field_name, terms = rule
+            value = context.project_context.get(field_name)
+            field_text = json.dumps(value, ensure_ascii=False) if value else ""
+            matching_blocks = [
+                block for block in context.evidence_blocks
+                if any(term in (block.get("text") or "").casefold() for term in terms)
+            ]
+            combined = (field_text + " " + " ".join(
+                block.get("text") or "" for block in matching_blocks
+            )).casefold()
+            hits = [term for term in terms if term in combined]
+            if not field_text.strip() and not matching_blocks:
+                results.append({
+                    "criterion_key": key, "rating_status": "not_assessable",
+                    "explanation": f"No relevant {criterion['name']} information was found in the supplied context.",
+                    "recommendations": [f"Add evidence explaining {criterion['name'].lower()}."],
+                    "missing_evidence": [f"Provide {criterion['name'].lower()} documentation."],
+                })
+                continue
+            # This measures the presence of indicators, not correctness or quality.
+            score = min(4, 1 + int(bool(field_text.strip())) + min(2, len(hits)))
+            refs = [{"block_id": block["block_id"], "relationship_type": "context"}
+                    for block in matching_blocks[:3]]
+            results.append({
+                "criterion_key": key, "rating_status": "scored", "score": score,
+                "explanation": (
+                    f"Local checklist found {len(hits)} configured indicators and "
+                    f"{'a supplied project field' if field_text.strip() else 'no supplied project field'}. "
+                    "This does not establish correctness, originality or implementation quality."
+                ),
+                "strengths": ["Relevant information was supplied."] if field_text.strip() else [],
+                "recommendations": [f"Have a reviewer verify the evidence for {criterion['name'].lower()}."],
+                "missing_evidence": ["Independent review of the claims is required."],
+                "evidence": refs,
+            })
+        return StudioProviderEvaluation.model_validate({
+            "overall_feedback": (
+                "Preliminary local checklist assessment. Scores reflect documented indicators only. "
+                "No external AI model was used. A human reviewer must assess quality and verify claims."
+            ),
+            "criteria": results,
+        })
+
+
 def resolve_studio_ai_provider() -> StudioAIProvider:
     provider_name = (settings.STUDIO_AI_PROVIDER or "").strip()
     model_name = (settings.STUDIO_AI_MODEL or "").strip()
     api_key = settings.STUDIO_AI_API_KEY.get_secret_value().strip() if settings.STUDIO_AI_API_KEY else ""
+    if not provider_name and not model_name and not api_key:
+        return LocalStudioChecklistProvider()
     if not provider_name or not model_name or not api_key:
-        raise HTTPException(
-            status_code=503,
-            detail=(
-                "Studio AI evaluation is not configured. Set STUDIO_AI_PROVIDER, "
-                "STUDIO_AI_MODEL and STUDIO_AI_API_KEY after provider policy approval."
-            ),
-        )
+        raise HTTPException(status_code=503, detail="The configured Studio AI provider is incomplete.")
     if provider_name != "openai_compatible":
         raise HTTPException(
             status_code=503,
