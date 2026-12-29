@@ -11,6 +11,7 @@ from sqlalchemy import Boolean, CheckConstraint, Enum, UniqueConstraint, inspect
 
 from app.database import Base, SessionLocal, engine, get_db
 from app.config import settings
+from app.tidb_compat import INVITATION_CHECK, invitation_check_is_incompatible, validate_invitation_pair
 from app.models import RubricCriterion
 from app.errors import install_exception_handlers
 from app.observability import configure_logging
@@ -89,6 +90,7 @@ def verify_migration_schema(bind):
         if migration_version != SCHEMA_REVISION:
             raise RuntimeError("Database is not at the required migration revision.")
         if connection.dialect.name == "mysql":
+            tidb_invitation_exception = invitation_check_is_incompatible(connection, schema_inspector)
             for name, table in Base.metadata.tables.items():
                 columns = {c["name"]: c["type"] for c in schema_inspector.get_columns(name)}
                 for column in table.columns:
@@ -127,6 +129,9 @@ def verify_migration_schema(bind):
                     if isinstance(constraint, UniqueConstraint) and tuple(c.name for c in constraint.columns) not in uniques:
                         raise RuntimeError("Database unique constraints are incomplete.")
                     if isinstance(constraint, CheckConstraint) and constraint.name and constraint.name not in checks:
+                        if name == 'studio_project_invitations' and constraint.name == INVITATION_CHECK and tidb_invitation_exception:
+                            validate_invitation_pair(connection)
+                            continue
                         raise RuntimeError("Database check constraints are incomplete.")
             role = next(c["type"] for c in schema_inspector.get_columns("users") if c["name"] == "role")
             judge_fk = [
