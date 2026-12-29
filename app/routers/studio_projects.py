@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from app.auth import get_current_user
 from app.config import settings
 from app.database import get_db
+from app.email_delivery import EmailDeliveryUnavailable, SMTPEmailDelivery
 from app.models import (
     StudioProject,
     StudioProjectInvitation,
@@ -351,12 +352,22 @@ def create_invitation(
         token_hash=token_hash,
         expires_at=now + INVITATION_TTL,
         created_at=now,
-        last_sent_at=now,
+        last_sent_at=None,
     )
     db.add(invitation)
     db.commit()
     db.refresh(invitation)
     invitation_url = f"{base_url}/studio/invitations/accept?token={quote(raw_token)}"
+    email_sent = False
+    try:
+        SMTPEmailDelivery().send_invitation(invited_email, invitation_url)
+        email_sent = True
+    except EmailDeliveryUnavailable:
+        # The link remains usable for manual sharing when SMTP is unavailable.
+        pass
+    if email_sent:
+        invitation.last_sent_at = datetime.now(timezone.utc)
+        db.commit()
     return StudioInvitationOut(
         id=invitation.id,
         project_id=invitation.project_id,
@@ -364,6 +375,7 @@ def create_invitation(
         permission=invitation.permission,
         expires_at=invitation.expires_at,
         invitation_url=invitation_url,
+        email_sent=email_sent,
     )
 
 

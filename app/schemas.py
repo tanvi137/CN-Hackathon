@@ -418,6 +418,7 @@ class StudioInvitationOut(APIModel):
     permission: str
     expires_at: datetime
     invitation_url: str
+    email_sent: bool = False
 
 
 class StudioVersionCreate(APIModel):

@@ -22,6 +22,13 @@ class SMTPEmailDelivery:
             verification_url,
         )
 
+    def send_invitation(self, recipient: str, invitation_url: str) -> None:
+        self._send(
+            recipient, "Project Studio collaboration invitation",
+            "Open this link while signed in with the invited student email to accept the invitation:",
+            invitation_url,
+        )
+
     def send_password_reset(self, recipient: str, reset_url: str) -> None:
         self._send(
             recipient, "Reset your Project Studio password",
