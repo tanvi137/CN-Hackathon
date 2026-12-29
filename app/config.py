@@ -23,6 +23,7 @@ class Settings(BaseSettings):
     RATE_LIMIT_WINDOW_SECONDS: int = 60
     UPLOAD_STORAGE_BACKEND: str = "local"
     DOCUMENT_STORAGE_DISABLED: bool = False
+    STUDIO_TEXT_UPLOADS_ENABLED: bool = True
     UPLOAD_STORAGE_PATH: str = "uploads/scroll_docs"
     S3_BUCKET: str | None = None
     S3_REGION: str | None = None

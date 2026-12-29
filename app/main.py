@@ -24,7 +24,7 @@ from app.rate_limiting import _consume, get_rate_limit_store
 
 configure_logging()
 logger = logging.getLogger("app.lifecycle")
-SCHEMA_REVISION = "0011_student_password_reset"
+SCHEMA_REVISION = "0012_studio_text_objects"
 
 
 def seed_default_rubric():
@@ -72,11 +72,19 @@ def verify_migration_schema(bind):
     with bind.connect() as connection:
         schema_inspector = inspect(connection)
         existing_tables = set(schema_inspector.get_table_names())
-        missing_tables = set(Base.metadata.tables).difference(existing_tables)
+        if "alembic_version" not in existing_tables:
+            raise RuntimeError("Database migration version is missing; adopt the schema before startup.")
+        migration_version = connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one_or_none()
+        if migration_version not in {SCHEMA_REVISION, "0011_student_password_reset"}:
+            raise RuntimeError("Database is not at a supported migration revision.")
+        required_tables = dict(Base.metadata.tables)
+        if migration_version == "0011_student_password_reset":
+            required_tables.pop("studio_text_objects", None)
+        missing_tables = set(required_tables).difference(existing_tables)
         missing_columns = {
             table_name: set(table.columns.keys())
             - {column["name"] for column in schema_inspector.get_columns(table_name)}
-            for table_name, table in Base.metadata.tables.items()
+            for table_name, table in required_tables.items()
             if table_name in existing_tables
         }
         missing_columns = {
@@ -84,16 +92,9 @@ def verify_migration_schema(bind):
         }
         if missing_tables or missing_columns:
             raise RuntimeError("Database schema is incomplete; apply reviewed migrations before startup.")
-        if "alembic_version" not in existing_tables:
-            raise RuntimeError("Database migration version is missing; adopt the schema before startup.")
-        migration_version = connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one_or_none()
-        # 0012 only adds an optional private text table. The 0011 API can
-        # safely run against either revision while text uploads are disabled.
-        if migration_version not in {SCHEMA_REVISION, "0012_studio_text_objects"}:
-            raise RuntimeError("Database is not at a supported migration revision.")
         if connection.dialect.name == "mysql":
             tidb_invitation_exception = invitation_check_is_incompatible(connection, schema_inspector)
-            for name, table in Base.metadata.tables.items():
+            for name, table in required_tables.items():
                 columns = {c["name"]: c["type"] for c in schema_inspector.get_columns(name)}
                 for column in table.columns:
                     actual = columns[column.name]
@@ -330,4 +331,5 @@ def readiness_check(db=Depends(get_db)):
                 extra={"event": "readiness_dependency_failed", "exception_type": type(exc).__name__},
             )
             raise HTTPException(status_code=503, detail="A required service is unavailable.") from None
-    return {"status": "ready"}
+    revision = db.execute(text("SELECT version_num FROM alembic_version")).scalar_one_or_none()
+    return {"status": "ready", "studio_text_uploads": bool(settings.STUDIO_TEXT_UPLOADS_ENABLED and revision == "0012_studio_text_objects")}

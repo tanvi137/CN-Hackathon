@@ -13,7 +13,7 @@ import zipfile
 
 from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile, status
 from fastapi.responses import StreamingResponse
-from sqlalchemy import func
+from sqlalchemy import func, text
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -37,7 +37,10 @@ from app.schemas import (
     StudioVersionCreate,
     StudioVersionOut,
 )
-from app.storage import PrivateStorage
+from app.storage import PrivateStorage, build_storage
+from app.config import settings
+from app.malware import ScanResult
+from app.studio_text_storage import StudioTextStorage, TEXT_LIMIT, validate_text
 
 
 router = APIRouter(prefix="/api/studio", tags=["Project Studio Documents and Versions"])
@@ -48,6 +51,26 @@ _STUDIO_MIME_TYPES = {
     ".txt": "text/plain",
     ".md": "text/markdown",
 }
+
+
+def get_studio_storage(db: Session = Depends(get_db)) -> PrivateStorage:
+    fallback = None if settings.DOCUMENT_STORAGE_DISABLED else build_storage()
+    if not settings.STUDIO_TEXT_UPLOADS_ENABLED:
+        if fallback is None:
+            raise HTTPException(status_code=503, detail="Document storage is temporarily unavailable.")
+        return fallback
+    revision = db.execute(text("SELECT version_num FROM alembic_version")).scalar_one_or_none()
+    if revision != "0012_studio_text_objects":
+        if fallback is not None:
+            return fallback
+        raise HTTPException(status_code=503, detail="Text upload storage has not been migrated yet.")
+    return StudioTextStorage(db, fallback)
+
+
+class ValidatedTextScanner:
+    """Accept only bounded UTF-8 text, which is served as an attachment."""
+    def scan(self, path: Path) -> ScanResult:
+        return ScanResult(ScanState.CLEAN if validate_text(path) else ScanState.FAILED)
 
 
 def _version_response(version: StudioProjectVersion) -> StudioVersionOut:
@@ -143,7 +166,7 @@ def _check_actual_content(path: Path, extension: str) -> bool:
     return False
 
 
-async def _stage_and_validate(file: UploadFile, extension: str) -> tuple[Path, int, str]:
+async def _stage_and_validate(file: UploadFile, extension: str, max_bytes: int = MAX_FILE_BYTES) -> tuple[Path, int, str]:
     digest = hashlib.sha256()
     total_bytes = 0
     decoder = codecs.getincrementaldecoder("utf-8")() if extension in {".txt", ".md"} else None
@@ -153,8 +176,8 @@ async def _stage_and_validate(file: UploadFile, extension: str) -> tuple[Path, i
         with pending:
             while chunk := await file.read(1024 * 1024):
                 total_bytes += len(chunk)
-                if total_bytes > MAX_FILE_BYTES:
-                    raise HTTPException(status_code=400, detail="File exceeds the 15 MB limit.")
+                if total_bytes > max_bytes:
+                    raise HTTPException(status_code=400, detail="File exceeds the allowed size limit.")
                 if decoder:
                     try:
                         decoded = decoder.decode(chunk)
@@ -292,7 +315,7 @@ async def upload_project_document(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_studio_student),
     rate_limit_store=Depends(get_rate_limit_store),
-    storage: PrivateStorage = Depends(get_document_storage),
+    storage: PrivateStorage = Depends(get_studio_storage),
     scanner=Depends(get_scanner),
 ):
     from app.config import settings
@@ -327,7 +350,15 @@ async def upload_project_document(
     if claimed_type not in ALLOWED_MIME_TYPES.get(extension, set()):
         raise HTTPException(status_code=400, detail="File type or content is invalid.")
 
-    temporary_path, total_bytes, file_hash = await _stage_and_validate(file, extension)
+    text_upload = settings.STUDIO_TEXT_UPLOADS_ENABLED and extension in {".txt", ".md"}
+    if settings.DOCUMENT_STORAGE_DISABLED and not text_upload:
+        raise HTTPException(status_code=503, detail="PDF and DOCX uploads are temporarily unavailable.")
+    temporary_path, total_bytes, file_hash = await _stage_and_validate(file, extension, TEXT_LIMIT if text_upload else MAX_FILE_BYTES)
+    if text_upload:
+        if not validate_text(temporary_path):
+            temporary_path.unlink(missing_ok=True)
+            raise HTTPException(status_code=400, detail="Use a nonempty UTF-8 text file up to 256 KB.")
+        scanner = ValidatedTextScanner()
     if scanner is None:
         temporary_path.unlink(missing_ok=True)
         raise HTTPException(status_code=503, detail="Malware scanning is unavailable.")
@@ -335,6 +366,9 @@ async def upload_project_document(
     suffix = uuid.uuid4().hex
     quarantine_key = f"quarantine/studio_{project.id}_v{version.version_number}_{suffix}{extension}"
     storage_key = f"studio/project_{project.id}/version_{version.version_number}/{suffix}{extension}"
+    if text_upload:
+        quarantine_key = "dbtext/quarantine/" + suffix
+        storage_key = "dbtext/studio/" + suffix
     try:
         try:
             storage.put_file(quarantine_key, temporary_path)
@@ -441,7 +475,7 @@ def download_version_document(
     document_id: int,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_studio_student),
-    storage: PrivateStorage = Depends(get_document_storage),
+    storage: PrivateStorage = Depends(get_studio_storage),
 ):
     _project_access(db, project_id, current_user)
     version = _version_for_project(db, project_id, version_id)
@@ -527,7 +561,7 @@ def extract_version_document(
     document_id: int,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_studio_student),
-    storage: PrivateStorage = Depends(get_document_storage),
+    storage: PrivateStorage = Depends(get_studio_storage),
 ):
     _project_access(db, project_id, current_user)
     version = _version_for_project(db, project_id, version_id)
