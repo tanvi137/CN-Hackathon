@@ -172,7 +172,7 @@ class Settings(BaseSettings):
                 raise ValueError("Production requires an explicit UPLOAD_STORAGE_PATH")
             if self.UPLOAD_STORAGE_BACKEND not in {"local", "s3"}:
                 raise ValueError("UPLOAD_STORAGE_BACKEND must be local or s3")
-            if self.UPLOAD_STORAGE_BACKEND == "s3" and (not self.S3_REGION or "S3_REGION" not in self.model_fields_set):
+            if not self.DOCUMENT_STORAGE_DISABLED and self.UPLOAD_STORAGE_BACKEND == "s3" and (not self.S3_REGION or "S3_REGION" not in self.model_fields_set):
                 raise ValueError("S3_REGION must be explicitly configured for S3 storage")
             if "CORS_ORIGINS" not in self.model_fields_set:
                 raise ValueError("Production requires CORS_ORIGINS to be explicitly configured")
