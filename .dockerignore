@@ -8,6 +8,10 @@ __pycache__/
 .mypy_cache/
 .ruff_cache/
 .git/
+.vercel/
+**/.vercel/
+**/node_modules/
+frontend/
 tests/
 uploads/
 *.db

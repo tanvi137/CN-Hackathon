@@ -1,0 +1,9 @@
+# Use with docker-compose.yml and --env-file .env.compose --env-file .env.public.
+services:
+  app:
+    environment:
+      ENVIRONMENT: production
+      REDIS_URL: ${REDIS_URL:?Set REDIS_URL to your TLS Redis URL in .env.public}
+      ACCESS_TOKEN_EXPIRE_MINUTES: 1440
+      CORS_ORIGINS: https://project-studio-duonova.vercel.app
+    command: ["python", "-m", "app.production"]

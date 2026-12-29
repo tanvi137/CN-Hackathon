@@ -18,3 +18,5 @@ __pycache__/
 *.sqlite
 *.sqlite3
 uploads/
+.vercel
+.env*

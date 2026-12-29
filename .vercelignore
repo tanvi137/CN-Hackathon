@@ -1,0 +1,14 @@
+.env*
+**/.env*
+.venv/
+.git/
+.vercel/
+.pytest_cache/
+.vscode/
+node_modules/
+dist/
+/app/
+/migrations/
+/scripts/
+/tests/
+/uploads/

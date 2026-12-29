@@ -43,7 +43,7 @@ services:
       SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in the local environment}
       ALGORITHM: HS256
       ACCESS_TOKEN_EXPIRE_MINUTES: 1440
-      CORS_ORIGINS: http://localhost:5173,http://localhost:5174,http://localhost:3000
+      CORS_ORIGINS: http://localhost:5173,http://localhost:5174,http://localhost:5175,http://localhost:3000,https://project-studio-duonova.vercel.app
       REDIS_URL: redis://redis:6379/0
       UPLOAD_STORAGE_BACKEND: local
       UPLOAD_STORAGE_PATH: /data/uploads
@@ -56,7 +56,7 @@ services:
       SMTP_PASSWORD:
       SMTP_STARTTLS: ${SMTP_STARTTLS:-true}
       EMAIL_FROM:
-      PUBLIC_APP_URL:
+      PUBLIC_APP_URL: https://project-studio-duonova.vercel.app
       STUDIO_AI_PROVIDER:
       STUDIO_AI_MODEL:
       STUDIO_AI_API_KEY:
