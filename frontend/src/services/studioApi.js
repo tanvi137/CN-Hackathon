@@ -20,6 +20,29 @@ const documentPath = (projectId, versionId, documentId) =>
   `${version(projectId, versionId)}/documents/${encodeURIComponent(documentId)}`
 const post = (path, body, token) => studentRequest(path, { method: 'POST', body, token })
 
+async function uploadChunkedPdf(id, versionId, file, token) {
+  if (file.size > 15 * 1024 * 1024) throw new Error('PDF exceeds the 15 MB limit.')
+  const bytes = await file.arrayBuffer()
+  const digest = await crypto.subtle.digest('SHA-256', bytes)
+  const sha256 = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('')
+  const path = `${version(id, versionId)}/pdf-uploads`
+  const session = await post(path, { filename: file.name, size: file.size, sha256 }, token)
+  for (let offset = 0, index = 0; offset < file.size; offset += session.chunk_size, index++) {
+    const formData = new FormData()
+    formData.append('token', session.token)
+    formData.append('index', String(index))
+    formData.append('file', file.slice(offset, offset + session.chunk_size), 'chunk')
+    // Repeating an identical chunk is safe if a response was lost.
+    try {
+      await studentRequest(`${path}/chunk`, { method: 'POST', formData, token })
+    } catch (error) {
+      if (error.status) throw error
+      await studentRequest(`${path}/chunk`, { method: 'POST', formData, token })
+    }
+  }
+  return post(`${path}/finish`, { token: session.token }, token)
+}
+
 export const studioApi = {
   requestPasswordReset(email) {
     return apiRequest('/api/auth/password-reset/request', { method: 'POST', body: { email } })
@@ -59,6 +82,9 @@ export const studioApi = {
   getVersion(id, versionId, token) { return studentRequest(version(id, versionId), { token }) },
   finalizeVersion(id, versionId, token) { return post(`${version(id, versionId)}/finalize`, undefined, token) },
   uploadDocument(id, versionId, file, token) {
+    if (file.name.toLowerCase().endsWith('.pdf') && file.size > 1024 * 1024) {
+      return uploadChunkedPdf(id, versionId, file, token)
+    }
     const formData = new FormData()
     formData.append('file', file)
     return studentRequest(`${version(id, versionId)}/documents`, { method: 'POST', formData, token })

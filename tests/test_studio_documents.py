@@ -497,3 +497,76 @@ def test_private_database_binary_upload(document_api, monkeypatch, filename, con
         assert extraction.json()["status"] == "succeeded"
     finally:
         app.dependency_overrides.pop(get_studio_storage, None)
+
+
+def test_chunked_pdf_upload_and_integrity(document_api, monkeypatch):
+    import hashlib
+    from fastapi import Depends
+    from app.config import settings
+    from app.routers.studio_documents import get_studio_storage, PDF_CHUNK_SIZE
+    from app.studio_text_storage import StudioTextStorage
+
+    client, sessions, _, _ = document_api
+    monkeypatch.setattr(settings, "DOCUMENT_STORAGE_DISABLED", True)
+    monkeypatch.setattr(settings, "STUDIO_TEXT_UPLOADS_ENABLED", True)
+
+    def private_storage(db=Depends(get_db)):
+        return StudioTextStorage(db)
+
+    app.dependency_overrides[get_studio_storage] = private_storage
+    try:
+        writer = PdfWriter()
+        writer.add_blank_page(width=612, height=792)
+        writer.add_metadata({"/Title": "x" * (PDF_CHUNK_SIZE + 100)})
+        out = BytesIO()
+        writer.write(out)
+        content = out.getvalue()
+        owner = _register(client, "chunk-owner@example.com")
+        project_id = _create_project(client, owner)["id"]
+        version = _create_version(client, owner, project_id)
+        base = f"/api/studio/projects/{project_id}/versions/{version['id']}/pdf-uploads"
+        started = client.post(base, headers=_headers(owner), json={
+            "filename": "large.pdf", "size": len(content), "sha256": hashlib.sha256(content).hexdigest()
+        })
+        assert started.status_code == 200, started.text
+        session = started.json()
+        token = session["token"]
+        assert client.post(base + "/finish", headers=_headers(owner), json={"token": token}).status_code == 409
+        for index, offset in enumerate(range(0, len(content), PDF_CHUNK_SIZE)):
+            data = {"token": token, "index": str(index)}
+            files = {"file": ("chunk", content[offset:offset + PDF_CHUNK_SIZE])}
+            for _ in range(2):
+                response = client.post(base + "/chunk", headers=_headers(owner), data=data, files=files)
+                assert response.status_code == 200, response.text
+        finished = client.post(base + "/finish", headers=_headers(owner), json={"token": token})
+        assert finished.status_code == 201, finished.text
+        doc_id = finished.json()["id"]
+        url = f"/api/studio/projects/{project_id}/versions/{version['id']}/documents/{doc_id}/download"
+        assert client.get(url, headers=_headers(owner)).content == content
+        from app.models import StudioTextObject
+        with sessions() as db:
+            assert db.query(StudioTextObject).filter(StudioTextObject.storage_key.like("dbtext/chunks/%")).count() == 0
+    finally:
+        app.dependency_overrides.pop(get_studio_storage, None)
+
+
+def test_pdf_upload_size_limit(document_api, monkeypatch):
+    from fastapi import Depends
+    from app.config import settings
+    from app.routers.studio_documents import get_studio_storage, PDF_LIMIT
+    from app.studio_text_storage import StudioTextStorage
+
+    client, _, _, _ = document_api
+    monkeypatch.setattr(settings, "STUDIO_TEXT_UPLOADS_ENABLED", True)
+    app.dependency_overrides[get_studio_storage] = lambda db=Depends(get_db): StudioTextStorage(db)
+    try:
+        owner = _register(client, "chunk-limit@example.com")
+        project_id = _create_project(client, owner)["id"]
+        version = _create_version(client, owner, project_id)
+        url = f"/api/studio/projects/{project_id}/versions/{version['id']}/pdf-uploads"
+        payload = {"filename": "large.pdf", "size": PDF_LIMIT, "sha256": "a" * 64}
+        assert client.post(url, headers=_headers(owner), json=payload).status_code == 200
+        payload["size"] += 1
+        assert client.post(url, headers=_headers(owner), json=payload).status_code == 422
+    finally:
+        app.dependency_overrides.pop(get_studio_storage, None)

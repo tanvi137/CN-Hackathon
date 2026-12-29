@@ -10,6 +10,7 @@ from pypdf import PdfReader
 from pypdf.generic import ArrayObject, DictionaryObject, IndirectObject
 
 BINARY_LIMIT = 1024 * 1024
+PDF_LIMIT = 15 * 1024 * 1024
 FORBIDDEN_PDF_KEYS = {
     "/JS", "/JavaScript", "/OpenAction", "/AA", "/Launch", "/EmbeddedFiles",
     "/EmbeddedFile", "/RichMedia", "/XFA", "/AcroForm", "/SubmitForm",
@@ -18,7 +19,7 @@ FORBIDDEN_PDF_KEYS = {
 
 
 def validate_binary(path: Path, extension: str) -> bool:
-    if not 0 < path.stat().st_size <= BINARY_LIMIT:
+    if not 0 < path.stat().st_size <= (PDF_LIMIT if extension == ".pdf" else BINARY_LIMIT):
         return False
     try:
         if extension == ".pdf":

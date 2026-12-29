@@ -11,7 +11,12 @@ import uuid
 from urllib.parse import quote
 import zipfile
 
-from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile, status
+from pydantic import BaseModel, Field
+from starlette.datastructures import Headers
+import jwt
+import time
+from app.models import StudioTextObject
 from fastapi.responses import StreamingResponse
 from sqlalchemy import func, text
 from sqlalchemy.orm import Session
@@ -40,8 +45,8 @@ from app.schemas import (
 from app.storage import PrivateStorage, build_storage
 from app.config import settings
 from app.malware import ScanResult
-from app.studio_text_storage import StudioTextStorage, TEXT_LIMIT, validate_text
-from app.studio_binary_validation import BINARY_LIMIT, validate_binary
+from app.studio_text_storage import StudioTextStorage, TEXT_LIMIT, STORAGE_PART_SIZE, validate_text
+from app.studio_binary_validation import BINARY_LIMIT, PDF_LIMIT, validate_binary
 
 
 router = APIRouter(prefix="/api/studio", tags=["Project Studio Documents and Versions"])
@@ -365,7 +370,7 @@ async def upload_project_document(
                      and isinstance(storage, StudioTextStorage))
     if settings.DOCUMENT_STORAGE_DISABLED and not (text_upload or binary_upload):
         raise HTTPException(status_code=503, detail="Document storage is temporarily unavailable.")
-    limit = TEXT_LIMIT if text_upload else BINARY_LIMIT if binary_upload else MAX_FILE_BYTES
+    limit = TEXT_LIMIT if text_upload else (PDF_LIMIT if extension == ".pdf" else BINARY_LIMIT) if binary_upload else MAX_FILE_BYTES
     temporary_path, total_bytes, file_hash = await _stage_and_validate(file, extension, limit)
     if text_upload:
         if not validate_text(temporary_path):
@@ -373,9 +378,6 @@ async def upload_project_document(
             raise HTTPException(status_code=400, detail="Use a nonempty UTF-8 text file up to 256 KB.")
         scanner = ValidatedTextScanner()
     elif binary_upload:
-        if not validate_binary(temporary_path, extension):
-            temporary_path.unlink(missing_ok=True)
-            raise HTTPException(status_code=400, detail="Use a valid, unencrypted PDF or DOCX without active content or external links.")
         scanner = ValidatedBinaryScanner(extension)
     if scanner is None:
         temporary_path.unlink(missing_ok=True)
@@ -386,7 +388,10 @@ async def upload_project_document(
     storage_key = f"studio/project_{project.id}/version_{version.version_number}/{suffix}{extension}"
     if text_upload or binary_upload:
         quarantine_key = "dbtext/quarantine/" + suffix
-        storage_key = ("dbtext/binary/" + suffix + extension if binary_upload else "dbtext/studio/" + suffix)
+        if binary_upload and total_bytes > STORAGE_PART_SIZE:
+            storage_key = "dbtext/parts/" + suffix + extension
+        else:
+            storage_key = ("dbtext/binary/" + suffix + extension if binary_upload else "dbtext/studio/" + suffix)
     try:
         try:
             storage.put_file(quarantine_key, temporary_path)
@@ -408,12 +413,17 @@ async def upload_project_document(
             raise HTTPException(status_code=503, detail="Malware scanning is temporarily unavailable.") from None
         if scan_result.state != ScanState.CLEAN:
             _cleanup_key(storage, quarantine_key)
+            if binary_upload:
+                raise HTTPException(status_code=400, detail="Use a valid, unencrypted PDF or DOCX without active content or external links.")
             if scan_result.state == ScanState.INFECTED:
                 raise HTTPException(status_code=400, detail="The uploaded file did not pass security scanning.")
             raise HTTPException(status_code=503, detail="Malware scanning is temporarily unavailable.")
 
         try:
-            storage.put_file(storage_key, temporary_path)
+            if binary_upload:
+                storage.put_validated_binary(storage_key, temporary_path)
+            else:
+                storage.put_file(storage_key, temporary_path)
         except Exception as exc:
             _cleanup_key(storage, storage_key)
             _cleanup_key(storage, quarantine_key)
@@ -697,3 +707,134 @@ def get_version_document_extraction(
         StudioDocumentExtraction.document_id == document.id
     ).order_by(StudioDocumentExtraction.id.desc()).first()
     return _extraction_response(run) if run is not None else None
+
+
+# PDF uploads are split below the hosting platform's request-body limit.
+PDF_CHUNK_SIZE = 2 * 1024 * 1024
+PDF_UPLOAD_TTL = 30 * 60
+
+
+class PdfUploadStart(BaseModel):
+    filename: str = Field(min_length=5, max_length=255)
+    size: int = Field(gt=0, le=PDF_LIMIT)
+    sha256: str = Field(pattern=r"^[a-f0-9]{64}$")
+
+
+class PdfUploadFinish(BaseModel):
+    token: str = Field(max_length=2048)
+
+
+def _pdf_upload_claims(token, project_id, version_id, user_id):
+    try:
+        claims = jwt.decode(token, settings.SECRET_KEY, algorithms=["HS256"],
+                            options={"require": ["exp", "purpose", "uid", "pid", "vid", "id", "size", "sha256", "filename"]})
+        if (claims["purpose"] != "studio-pdf-upload" or claims["uid"] != user_id
+            or claims["pid"] != project_id or claims["vid"] != version_id):
+            raise ValueError()
+        return claims
+    except (jwt.InvalidTokenError, ValueError, TypeError):
+        raise HTTPException(status_code=400, detail="Upload session expired or invalid. Start again.") from None
+
+
+def _pdf_upload_access(db, project_id, version_id, user):
+    project, permission = _project_access(db, project_id, user)
+    if permission == "viewer":
+        raise HTTPException(status_code=403, detail="Project edit permission is required.")
+    version = _version_for_project(db, project_id, version_id)
+    if project.status != "active" or version.is_finalized:
+        raise HTTPException(status_code=409, detail="This version cannot receive documents.")
+
+
+def _pdf_chunk_key(claims, index):
+    return f"dbtext/chunks/{claims['exp']:010d}/{claims['id']}/{index:02d}"
+
+
+@router.post("/projects/{project_id}/versions/{version_id}/pdf-uploads")
+def start_pdf_upload(project_id: int, version_id: int, payload: PdfUploadStart, request: Request,
+                     db: Session = Depends(get_db), user: User = Depends(require_studio_student),
+                     rate_limit_store=Depends(get_rate_limit_store),
+                     storage: PrivateStorage = Depends(get_studio_storage)):
+    enforce_rate_limit(request, scope="studio-pdf-start", identity=str(user.id),
+                       limit=settings.UPLOAD_USER_LIMIT, store=rate_limit_store)
+    _pdf_upload_access(db, project_id, version_id, user)
+    if not isinstance(storage, StudioTextStorage):
+        raise HTTPException(status_code=503, detail="Private PDF storage is unavailable.")
+    filename = payload.filename.replace("\\", "/").rsplit("/", 1)[-1].strip()
+    if (not filename.lower().endswith(".pdf") or not filename
+        or any(ord(c) < 32 or ord(c) == 127 for c in filename)):
+        raise HTTPException(status_code=400, detail="A valid PDF filename is required.")
+    now = int(time.time())
+    # Opportunistically remove abandoned sessions in bounded batches.
+    prefix = "dbtext/chunks/"
+    cutoff = f"{prefix}{now:010d}/"
+    expired = db.query(StudioTextObject.storage_key).filter(
+        StudioTextObject.storage_key >= prefix, StudioTextObject.storage_key < cutoff
+    ).limit(100).all()
+    if expired:
+        db.query(StudioTextObject).filter(StudioTextObject.storage_key.in_([r[0] for r in expired])).delete(synchronize_session=False)
+        db.commit()
+    claims = {"purpose": "studio-pdf-upload", "uid": user.id, "pid": project_id, "vid": version_id,
+              "id": uuid.uuid4().hex, "exp": now + PDF_UPLOAD_TTL, "size": payload.size,
+              "sha256": payload.sha256, "filename": filename}
+    token = jwt.encode(claims, settings.SECRET_KEY, algorithm="HS256")
+    return {"token": token, "chunk_size": PDF_CHUNK_SIZE}
+
+
+@router.post("/projects/{project_id}/versions/{version_id}/pdf-uploads/chunk")
+async def put_pdf_chunk(project_id: int, version_id: int, token: str = Form(...),
+                        index: int = Form(...), file: UploadFile = File(...),
+                        db: Session = Depends(get_db), user: User = Depends(require_studio_student)):
+    claims = _pdf_upload_claims(token, project_id, version_id, user.id)
+    _pdf_upload_access(db, project_id, version_id, user)
+    count = (claims["size"] + PDF_CHUNK_SIZE - 1) // PDF_CHUNK_SIZE
+    if index < 0 or index >= count:
+        raise HTTPException(status_code=400, detail="Invalid chunk number.")
+    expected = min(PDF_CHUNK_SIZE, claims["size"] - index * PDF_CHUNK_SIZE)
+    try:
+        content = await file.read(expected + 1)
+    finally:
+        await file.close()
+    if len(content) != expected:
+        raise HTTPException(status_code=400, detail="Invalid chunk size.")
+    key = _pdf_chunk_key(claims, index)
+    existing = db.get(StudioTextObject, key)
+    if existing is not None:
+        if existing.content != content:
+            raise HTTPException(status_code=409, detail="Chunk already exists with different content.")
+    else:
+        db.add(StudioTextObject(storage_key=key, content=content))
+        db.commit()
+    return {"received": index}
+
+
+@router.post("/projects/{project_id}/versions/{version_id}/pdf-uploads/finish",
+             response_model=StudioDocumentOut, status_code=201)
+async def finish_pdf_upload(project_id: int, version_id: int, payload: PdfUploadFinish, request: Request,
+                            db: Session = Depends(get_db), user: User = Depends(require_studio_student),
+                            storage: PrivateStorage = Depends(get_studio_storage),
+                            scanner=Depends(get_scanner),
+                            rate_limit_store=Depends(get_rate_limit_store)):
+    claims = _pdf_upload_claims(payload.token, project_id, version_id, user.id)
+    _pdf_upload_access(db, project_id, version_id, user)
+    if not isinstance(storage, StudioTextStorage):
+        raise HTTPException(status_code=503, detail="Private PDF storage is unavailable.")
+    count = (claims["size"] + PDF_CHUNK_SIZE - 1) // PDF_CHUNK_SIZE
+    keys = [_pdf_chunk_key(claims, index) for index in range(count)]
+    with tempfile.TemporaryFile() as assembled:
+        digest = hashlib.sha256()
+        for key in keys:
+            chunk = db.get(StudioTextObject, key)
+            if chunk is None:
+                raise HTTPException(status_code=409, detail="A PDF chunk is missing. Upload again.")
+            digest.update(chunk.content)
+            assembled.write(chunk.content)
+        if assembled.tell() != claims["size"] or digest.hexdigest() != claims["sha256"]:
+            raise HTTPException(status_code=400, detail="PDF integrity check failed.")
+        assembled.seek(0)
+        upload = UploadFile(file=assembled, filename=claims["filename"],
+                            headers=Headers({"content-type": "application/pdf"}))
+        result = await upload_project_document(project_id, version_id, request, upload, db, user,
+                                               rate_limit_store, storage, scanner)
+    db.query(StudioTextObject).filter(StudioTextObject.storage_key.in_(keys)).delete(synchronize_session=False)
+    db.commit()
+    return result
