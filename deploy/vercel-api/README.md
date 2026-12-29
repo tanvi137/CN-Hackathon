@@ -24,3 +24,9 @@ preview deployment before changing the frontend's `VITE_API_BASE_URL`.
 The production launcher checks remain enabled. The bundle does not provision
 services or migrate existing data. Preserve the working backend until the
 new deployment has passed verification.
+
+For a remote MySQL-compatible database, set `DB_TLS_VERIFY=true` to
+verify the server certificate and hostname using the system trust store.
+This applies to the API and Alembic online migrations. The default is false
+for existing local deployments. Test schema and migration compatibility
+against the chosen database before moving data.

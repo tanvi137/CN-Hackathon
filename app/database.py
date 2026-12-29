@@ -3,9 +3,11 @@ from sqlalchemy import create_engine
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import declarative_base, sessionmaker
 from app.config import settings
+from app.database_tls import database_connect_args
 
 engine = create_engine(
     settings.DATABASE_URL,
+    connect_args=database_connect_args(settings.DATABASE_URL, settings.DB_TLS_VERIFY),
     pool_pre_ping=True,
     pool_recycle=3600,
     pool_size=settings.DB_POOL_SIZE,

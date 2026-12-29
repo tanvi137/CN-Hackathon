@@ -16,6 +16,7 @@ if config.config_file_name is not None:
 from app.database import Base
 import app.models  # noqa: F401
 from app.config import settings
+from app.database_tls import database_connect_args
 from app.migration_config import resolve_migration_database_url
 
 target_metadata = Base.metadata
@@ -60,6 +61,7 @@ def run_migrations_online() -> None:
         configuration,
         prefix="sqlalchemy.",
         poolclass=pool.NullPool,
+        connect_args=database_connect_args(configuration["sqlalchemy.url"], settings.DB_TLS_VERIFY),
     )
 
     with connectable.connect() as connection:

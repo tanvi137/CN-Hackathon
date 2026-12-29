@@ -34,6 +34,7 @@ class Settings(BaseSettings):
     CLAMAV_HOST: str | None = None
     CLAMAV_PORT: int = 3310
     CLAMAV_SCAN_TIMEOUT_SECONDS: float = Field(default=30.0, gt=0, le=300)
+    DB_TLS_VERIFY: bool = False
     DB_POOL_SIZE: int = 5
     DB_MAX_OVERFLOW: int = 10
     DB_POOL_TIMEOUT_SECONDS: int = 30
