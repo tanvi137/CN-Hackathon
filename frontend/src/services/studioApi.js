@@ -93,4 +93,4 @@ export const studioApi = {
   getProgress(id, token) { return studentRequest(`${project(id)}/progress`, { token }) },
 }
 
-export const studioDocumentAccept = '.pdf,.docx,.txt,.md'
+export const studioDocumentAccept = '.txt,.md'

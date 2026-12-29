@@ -15,9 +15,11 @@ from sqlalchemy import (
     text,
     String,
     Text,
+    LargeBinary,
     UniqueConstraint,
 )
 from sqlalchemy.types import TypeDecorator
+from sqlalchemy.dialects.mysql import MEDIUMBLOB
 from sqlalchemy.orm import relationship
 from app.database import Base
 
@@ -482,6 +484,14 @@ class StudioProjectDocument(Base):
     version = relationship("StudioProjectVersion", back_populates="documents")
     uploaded_by = relationship("User")
     extractions = relationship("StudioDocumentExtraction", back_populates="document", passive_deletes=True)
+
+
+class StudioTextObject(Base):
+    """Private UTF-8 document bytes stored with the application database."""
+
+    __tablename__ = "studio_text_objects"
+    storage_key = Column(String(500), primary_key=True)
+    content = Column(LargeBinary().with_variant(MEDIUMBLOB(), "mysql"), nullable=False)
 
 
 class StudioDocumentExtraction(Base):

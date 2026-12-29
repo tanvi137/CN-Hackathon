@@ -24,7 +24,7 @@ from app.rate_limiting import _consume, get_rate_limit_store
 
 configure_logging()
 logger = logging.getLogger("app.lifecycle")
-SCHEMA_REVISION = "0011_student_password_reset"
+SCHEMA_REVISION = "0012_studio_text_objects"
 
 
 def seed_default_rubric():
